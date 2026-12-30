@@ -1,14 +1,20 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Eye, X } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
 import { useAccessibility } from '@/lib/AccessibilityContext';
 
 export default function AccessibilityMenu() {
   const [isOpen, setIsOpen] = useState(false);
-  const { textSize, setTextSize, highContrast, setHighContrast, showFocusOutline, setShowFocusOutline } = useAccessibility();
+  const { textSize, setTextSize, highContrast, setHighContrast, showFocusOutline, setShowFocusOutline, showButton } = useAccessibility();
+
+  const { pathname } = useLocation();
+
+  if (!showButton) return null;
 
   return (
-    <div className="fixed bottom-20 left-4 z-50">
+    // in the chat the usual corner holds the send button
+    <div className={`fixed left-4 z-50 ${pathname === '/community-chat' ? 'bottom-40' : 'bottom-20'}`}>
       <AnimatePresence>
         {isOpen && (
           <motion.div

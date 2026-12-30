@@ -1,4 +1,4 @@
-import { Coffee, Utensils, Trees, Palette, Music, ShoppingBag, Ticket, MapPin } from "lucide-react";
+import { Coffee, Utensils, Trees, Palette, Music, ShoppingBag, Ticket, MapPin, LayoutGrid } from "lucide-react";
 
 // The seven categories of the site. Anything older (cafe, hiking, view, beach, family, trips...)
 // is folded into one of them by normalizeCategory.
@@ -23,3 +23,6 @@ const FALLBACK = { key: "other", label: "אחר", icon: MapPin, tone: "border-sl
 
 export const getCategory = (key) =>
   CATEGORIES.find((category) => category.key === normalizeCategory(key)) || FALLBACK;
+
+/** The icon of a category wherever it is drawn (home page, map, filters); 'all' has its own. */
+export const categoryIcon = (key) => (key === 'all' ? LayoutGrid : getCategory(key).icon);

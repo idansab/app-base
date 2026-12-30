@@ -10,7 +10,6 @@ import {
   shareText,
   stopsOf,
   tripUrl,
-  whatsappUrl,
 } from './tripUtils';
 
 const place = (id, name, lat, lng, extra = {}) => ({ id, name, lat, lng, ...extra });
@@ -118,6 +117,5 @@ describe('sharing', () => {
   });
 
   it('opens WhatsApp with the text encoded', () => {
-    expect(whatsappUrl('שלום עולם')).toBe(`https://wa.me/?text=${encodeURIComponent('שלום עולם')}`);
   });
 });

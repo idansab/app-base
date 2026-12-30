@@ -1,78 +1,77 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Send, Loader2 } from 'lucide-react';
+import { Loader2, MessageCircle, Send } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
+import { dropExpired, mergeMessages } from '@/lib/chatMessages';
 
-export default function CommunityChat({ embedded = false }) {
+// the screen between the header and the bottom navigation
+const HEIGHT = 'h-[calc(100dvh-125px-env(safe-area-inset-bottom))] min-h-[360px]';
+
+export default function CommunityChat() {
   const navigate = useNavigate();
-  const { isAuthenticated, user, displayName, ensureDisplayName } = useAuth();
+  const location = useLocation();
+  const { isAuthenticated, loading: authLoading, user, ensureDisplayName } = useAuth();
   const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
-  const messagesEndRef = useRef(null);
+  const [live, setLive] = useState(false);
+  const listRef = useRef(null);
+  const userId = user?.id;
 
-  // The display name chosen at signup; the server sets it on every message anyway (migration 031)
-  const username = displayName;
-
-  // Load messages
   useEffect(() => {
-    loadMessages();
+    if (!userId) return undefined;
+    let cancelled = false;
 
-    // Expired messages are hidden server-side by the RLS select policy (expires_at > now())
-
-    // Subscribe to new messages
-    const channel = supabase
-      .channel('community-chat')
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'community_messages',
-        },
-        (payload) => {
-          const newMsg = payload.new;
-          setMessages(prev => [...prev, {
-            id: newMsg.id,
-            user_id: newMsg.user_id,
-            username: newMsg.username,
-            content: newMsg.content,
-            created_at: newMsg.created_at,
-          }]);
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, []);
-
-  // Scroll to bottom when messages change
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
-
-  const loadMessages = async () => {
-    try {
-      setLoading(true);
+    // expired messages are not returned: the select policy requires expires_at > now()
+    const load = async () => {
       const { data, error } = await supabase
         .from('community_messages')
         .select('*')
-        .order('created_at', { ascending: true })
+        .order('created_at', { ascending: false })
         .limit(50);
-
-      if (error) throw error;
-      setMessages(data || []);
-    } catch (e) {
-      console.error('Failed to load messages:', e);
-    } finally {
+      if (cancelled) return;
+      if (error) console.error('Failed to load messages:', error);
+      else setMessages((prev) => mergeMessages(prev, data || []));
       setLoading(false);
-    }
-  };
+    };
+    load();
+
+    const channel = supabase
+      .channel('community-chat')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'community_messages' }, ({ new: message }) =>
+        setMessages((prev) => mergeMessages(prev, [message]))
+      )
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'community_messages' }, ({ old }) =>
+        setMessages((prev) => prev.filter((m) => m.id !== old.id))
+      )
+      .subscribe((status) => {
+        if (cancelled) return;
+        setLive(status === 'SUBSCRIBED');
+        if (status === 'SUBSCRIBED') load(); // whatever was written while the connection was being made, or was lost
+      });
+
+    // a phone drops the connection of a page in the background: catch up on return
+    const onVisible = () => document.visibilityState === 'visible' && load();
+    document.addEventListener('visibilitychange', onVisible);
+    const expiry = setInterval(() => setMessages((prev) => dropExpired(prev)), 5000);
+
+    return () => {
+      cancelled = true;
+      document.removeEventListener('visibilitychange', onVisible);
+      clearInterval(expiry);
+      supabase.removeChannel(channel);
+    };
+  }, [userId]);
+
+  // stay at the newest message
+  const newestId = messages[messages.length - 1]?.id;
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' });
+  }, [newestId]);
 
   const handleSendMessage = async (e) => {
     e.preventDefault();
@@ -82,47 +81,56 @@ export default function CommunityChat({ embedded = false }) {
 
     try {
       setSending(true);
-      const { error } = await supabase
+      // the server fills in the writer's display name (migration 031)
+      const { data, error } = await supabase
         .from('community_messages')
-        .insert([{
-          user_id: user.id,
-          username: username,
-          content: newMessage.trim(),
-        }]);
+        .insert([{ user_id: userId, username: '', content: newMessage.trim() }])
+        .select()
+        .single();
 
       if (error) throw error;
+      setMessages((prev) => mergeMessages(prev, [data]));
       setNewMessage('');
     } catch (e) {
       console.error('Failed to send message:', e);
+      toast.error('ההודעה לא נשלחה. נסו שוב.');
     } finally {
       setSending(false);
     }
   };
 
-  if (!isAuthenticated) {
+  if (!authLoading && !isAuthenticated) {
     return (
-      <div className={`${embedded ? 'py-12' : 'min-h-screen'} bg-background flex items-center justify-center p-4`}>
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="text-center space-y-4"
+      <div className={`${HEIGHT} flex flex-col items-center justify-center gap-4 p-4 text-center`}>
+        <MessageCircle size={40} className="text-primary" aria-hidden="true" />
+        <h1 className="text-xl font-bold text-foreground">צ׳אט קהילה</h1>
+        <p className="text-muted-foreground">כדי לקרוא ולכתוב צריך להתחבר.</p>
+        <button
+          onClick={() => navigate('/login', { state: { from: location } })}
+          className="min-h-11 rounded-2xl bg-primary px-6 py-3 font-medium text-white hover:bg-primary/90"
         >
-          <p className="text-2xl text-muted-foreground">צריך להתחבר לקהילה</p>
-          <button
-            onClick={() => navigate('/login')}
-            className="px-6 py-3 bg-primary text-white rounded-2xl font-medium hover:bg-primary/90"
-          >
-            התחברות
-          </button>
-        </motion.div>
+          התחברות
+        </button>
       </div>
     );
   }
 
   return (
-    <div className={`${embedded ? 'h-[60vh] rounded-2xl border border-border overflow-hidden' : 'min-h-screen pb-20'} bg-background flex flex-col`}>
+    <div className={`${HEIGHT} flex flex-col bg-background`}>
+      <div className="border-b border-border bg-card">
+        <div className="mx-auto flex w-full max-w-4xl items-center justify-between gap-3 px-4 py-3">
+          <div>
+            <h1 className="text-lg font-bold text-foreground">צ׳אט קהילה</h1>
+            <p className="text-sm text-muted-foreground">כל הודעה נמחקת אחרי 5 דקות</p>
+          </div>
+          <span role="status" className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
+            <span className={`h-2.5 w-2.5 rounded-full ${live ? 'bg-primary' : 'bg-muted-foreground/50 motion-safe:animate-pulse'}`} aria-hidden="true" />
+            {live ? 'בשידור חי' : 'מתחבר…'}
+          </span>
+        </div>
+      </div>
       {/* Messages Container */}
-      <div className="flex-1 overflow-y-auto px-4 max-w-4xl mx-auto w-full py-4">
+      <div ref={listRef} role="log" aria-label="הודעות" className="flex-1 overflow-y-auto overscroll-y-contain px-4 max-w-4xl mx-auto w-full py-4">
         {loading ? (
           <div className="flex items-center justify-center h-64">
             <Loader2 className="animate-spin text-primary" size={32} />
@@ -160,7 +168,6 @@ export default function CommunityChat({ embedded = false }) {
                 </motion.div>
               ))}
             </AnimatePresence>
-            <div ref={messagesEndRef} />
           </div>
         )}
       </div>
@@ -178,12 +185,13 @@ export default function CommunityChat({ embedded = false }) {
               value={newMessage}
               onChange={(e) => setNewMessage(e.target.value)}
               placeholder="כתוב הודעה..."
+              aria-label="כתיבת הודעה"
               className="flex-1 px-4 py-3 border border-border rounded-2xl focus:outline-none focus:ring-2 focus:ring-primary bg-background text-right"
-              disabled={sending}
             />
             <button
               type="submit"
               disabled={sending || !newMessage.trim()}
+              aria-label="שליחה"
               className="px-4 py-3 bg-primary text-white rounded-2xl hover:bg-primary/90 disabled:opacity-50 transition-all flex items-center gap-2"
             >
               {sending ? (

@@ -32,3 +32,20 @@ export async function fetchFullPlace(id) {
   if (error) throw error;
   return data;
 }
+
+const IDS_PER_REQUEST = 100; // the ids travel in the address, which must not get too long
+
+/** The list columns of just these places: the ones already loaded are reused, the rest are asked for. */
+export async function fetchPlacesByIds(ids) {
+  const wanted = new Set(ids);
+  const known = last.filter((p) => wanted.has(p.id));
+  known.forEach((p) => wanted.delete(p.id));
+  const missing = [...wanted];
+  const requests = [];
+  for (let i = 0; i < missing.length; i += IDS_PER_REQUEST) {
+    requests.push(supabase.from('places').select(LIST_COLUMNS).in('id', missing.slice(i, i + IDS_PER_REQUEST)).eq('status', 'approved'));
+  }
+  const results = await Promise.all(requests);
+  for (const { error } of results) if (error) throw error;
+  return [...known, ...results.flatMap(({ data }) => data || [])];
+}

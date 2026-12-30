@@ -2,7 +2,7 @@ import { Toaster } from "@/components/ui/Toaster"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
 import { lazy, Suspense } from 'react';
-import { BrowserRouter as Router, Navigate, Route, Routes, Outlet } from 'react-router-dom';
+import { BrowserRouter as Router, Route, Routes, Outlet } from 'react-router-dom';
 import PageNotFound from './lib/PageNotFound';
 import { AuthProvider } from '@/lib/AuthContext';
 import { ThemeProvider } from '@/lib/ThemeContext';
@@ -25,6 +25,7 @@ const ForBusiness = lazy(() => import('@/pages/ForBusiness'));
 const Admin = lazy(() => import('@/pages/Admin'));
 const AdminLogin = lazy(() => import('@/pages/AdminLogin'));
 const Studio = lazy(() => import('@/pages/Studio'));
+const CommunityChat = lazy(() => import('@/pages/CommunityChat'));
 const Discover = lazy(() => import('@/pages/Discover'));
 import Login from '@/pages/Login';
 import Register from '@/pages/Register';
@@ -56,7 +57,6 @@ const AuthenticatedApp = () => {
       <Route path="/admin-login" element={<AdminLogin />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
-      <Route path="/community-chat" element={<Navigate to="/trips" replace state={{ tab: 'chat' }} />} />
 
       <Route element={<AppLayout />}>
         <Route path="/" element={<Home />} />
@@ -65,6 +65,7 @@ const AuthenticatedApp = () => {
         <Route path="/city/:slug" element={<Landing kind="city" />} />
         <Route path="/category/:slug" element={<Landing kind="category" />} />
         <Route path="/discover" element={<Discover />} />
+        <Route path="/community-chat" element={<CommunityChat />} />
         <Route path="/trips" element={<Trips />} />
         <Route path="/trips/:id" element={<TripPage />} />
         <Route path="/surprise" element={<Surprise />} />

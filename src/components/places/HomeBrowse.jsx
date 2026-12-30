@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArrowRight } from 'lucide-react';
+import ScrollStrip from '@/components/common/ScrollStrip';
 import { formatDistance } from '@/lib/geo';
 import { HOME_TOPICS } from '@/lib/homeFeed';
 import { cardImage, getPlaceImages } from '@/lib/placeImages';
@@ -11,7 +12,7 @@ const stayHere = (action) => (e) => {
   action();
 };
 
-const STRIP = 'flex gap-3 overflow-x-auto px-4 pb-2 snap-x scroll-px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden';
+const STRIP = 'flex gap-3 px-4 pb-2 snap-x scroll-px-4';
 
 const showOriginal = ({ currentTarget: img }, url) => {
   if (img.src !== url) img.src = url;
@@ -32,7 +33,7 @@ export function PlaceRow({ row, distanceOf, onSelect, onShowAll, eager = false }
           לכל הרשימה ←
         </a>
       </div>
-      <ul className={STRIP}>
+      <ScrollStrip as="ul" className={STRIP}>
         {row.places.map((place) => {
           const distance = distanceOf(place);
           return (
@@ -51,7 +52,7 @@ export function PlaceRow({ row, distanceOf, onSelect, onShowAll, eager = false }
             </li>
           );
         })}
-      </ul>
+      </ScrollStrip>
     </section>
   );
 }
@@ -89,7 +90,8 @@ export function TopicHeader({ topic, onBack, onSwitch }) {
         </button>
         <h1 className="text-xl font-bold text-foreground">{topic.name}</h1>
       </div>
-      <nav aria-label="נושאים" className={`mx-auto max-w-6xl ${STRIP}`}>
+      <nav aria-label="נושאים" className="mx-auto max-w-6xl">
+        <ScrollStrip className={STRIP}>
         {HOME_TOPICS.map((t) => (
           <a
             key={t.slug}
@@ -103,6 +105,7 @@ export function TopicHeader({ topic, onBack, onSwitch }) {
             {t.name}
           </a>
         ))}
+        </ScrollStrip>
       </nav>
     </div>
   );

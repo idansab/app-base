@@ -1,10 +1,11 @@
 import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
+import ToggleKnob from '@/components/common/ToggleKnob';
 import useBodyScrollLock from '@/hooks/useBodyScrollLock';
 
 /**
  * Minimal filter panel: a few switches, grouped, with a live result count.
- * `filters`: [{ key, label, group, active, toggle, count, hint? }]  (only the ones worth showing)
+ * `filters`: [{ key, label, icon?, group, active, toggle, count, hint? }]  (only the ones worth showing)
  */
 export default function FilterSheet({ filters, resultCount, onClear, onClose }) {
   useBodyScrollLock();
@@ -47,17 +48,20 @@ export default function FilterSheet({ filters, resultCount, onClear, onClose }) 
                       onClick={f.toggle}
                       className="flex w-full items-center gap-3 py-3 text-right"
                     >
+                      {f.icon && (
+                        <f.icon
+                          size={24}
+                          strokeWidth={f.active ? 2.2 : 1.8}
+                          aria-hidden="true"
+                          className={`shrink-0 transition-colors ${f.active ? 'text-primary' : 'text-muted-foreground'}`}
+                        />
+                      )}
                       <span className="flex-1">
                         <span className="block text-sm font-medium">{f.label}</span>
                         {f.hint && <span className="block text-xs text-muted-foreground">{f.hint}</span>}
                       </span>
                       <span className="text-xs tabular-nums text-muted-foreground">{f.count}</span>
-                      <span
-                        aria-hidden="true"
-                        className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${f.active ? 'bg-primary' : 'bg-muted-foreground/40'}`}
-                      >
-                        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${f.active ? 'right-0.5' : 'right-[18px]'}`} />
-                      </span>
+                      <ToggleKnob on={f.active} />
                     </button>
                   </li>
                 ))}

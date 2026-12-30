@@ -4,17 +4,40 @@ import PasswordRules from '@/components/common/PasswordRules';
 import { authErrorMessage, passwordProblem } from '@/lib/passwordRules';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { Moon, Sun, Lock, HelpCircle, Trash2, LogOut, LogIn, X, Store, ChevronLeft, ShieldCheck } from 'lucide-react';
+import { Eye, Moon, Sun, Lock, HelpCircle, Trash2, LogOut, LogIn, X, Store, ChevronLeft, ShieldCheck } from 'lucide-react';
 import useOwnerOverview from '@/hooks/useOwnerOverview';
 import useIsAdmin from '@/hooks/useIsAdmin';
 import { useTheme } from '@/lib/ThemeContext';
 import { useAuth } from '@/lib/AuthContext';
+import { useAccessibility } from '@/lib/AccessibilityContext';
+import ToggleKnob from '@/components/common/ToggleKnob';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import DisplayNameSetting from '@/components/settings/DisplayNameSetting';
+
+/** One setting that is on or off; the whole row is the button. */
+function SwitchRow({ icon: Icon, iconClass = 'text-primary', label, hint, on, onToggle }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      onClick={onToggle}
+      className="mb-3 flex min-h-14 w-full items-center gap-3 rounded-lg bg-secondary p-4 text-right last:mb-0"
+    >
+      <Icon size={20} className={`shrink-0 ${iconClass}`} aria-hidden="true" />
+      <span className="flex-1">
+        <span className="block font-medium text-foreground">{label}</span>
+        {hint && <span className="block text-sm text-muted-foreground">{hint}</span>}
+      </span>
+      <ToggleKnob on={on} />
+    </button>
+  );
+}
 
 export default function Settings() {
   const navigate = useNavigate();
   const { isDark, toggleTheme } = useTheme();
+  const { showButton, setShowButton } = useAccessibility();
   const { isAuthenticated, signOut, changePassword, deleteAccount } = useAuth();
   // the entry only exists for users who are approved owners of a business
   const { hasApproved, unseen } = useOwnerOverview();
@@ -94,46 +117,20 @@ export default function Settings() {
         >
           <h2 className="font-bold text-lg text-right mb-4 text-foreground">מראה</h2>
 
-          {/* Dark Mode */}
-          <motion.div
-            className="flex items-center justify-between p-4 bg-secondary rounded-lg mb-3"
-            layout
-            transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-          >
-            <motion.label className="flex items-center gap-3 cursor-pointer">
-              <motion.div
-                key={isDark ? 'dark' : 'light'}
-                initial={{ scale: 0, rotate: -180 }}
-                animate={{ scale: 1, rotate: 0 }}
-                exit={{ scale: 0, rotate: 180 }}
-                transition={{ type: 'spring', stiffness: 200, damping: 15 }}
-              >
-                {isDark ? (
-                  <Moon size={20} className="text-primary" />
-                ) : (
-                  <Sun size={20} className="text-yellow-500" />
-                )}
-              </motion.div>
-              <motion.span className="font-medium text-foreground">
-                {isDark ? 'מצב לילה' : 'מצב יום'}
-              </motion.span>
-            </motion.label>
-            <motion.button
-              onClick={toggleTheme}
-              className={`w-12 h-6 rounded-full transition-colors ${
-                isDark ? 'bg-primary' : 'bg-muted-foreground/40'
-              }`}
-              whileTap={{ scale: 0.95 }}
-            >
-              <motion.div
-                className={`w-5 h-5 bg-card rounded-full ${
-                  isDark ? 'translate-x-6' : 'translate-x-1'
-                }`}
-                layout
-                transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-              />
-            </motion.button>
-          </motion.div>
+          <SwitchRow
+            icon={isDark ? Moon : Sun}
+            iconClass={isDark ? 'text-primary' : 'text-yellow-500'}
+            label="מצב לילה"
+            on={isDark}
+            onToggle={toggleTheme}
+          />
+          <SwitchRow
+            icon={Eye}
+            label="כפתור נגישות"
+            hint={showButton ? 'הכפתור הצף מופיע בכל עמוד' : 'הכפתור מוסתר. הגדרות הנגישות שבחרת נשמרות'}
+            on={showButton}
+            onToggle={() => setShowButton(!showButton)}
+          />
         </motion.div>
 
         {/* Privacy & Security */}

@@ -41,12 +41,13 @@ export async function loadSavedTrips() {
  * Returns null when it is not there. `owned` tells the page whether to offer editing.
  */
 export async function loadTripById(id, userId) {
-  if (userId) {
-    const { data: own, error: ownError } = await supabase.from('trips').select('*').eq('id', id).eq('user_id', userId).maybeSingle();
-    if (ownError) throw ownError;
-    if (own) return { ...withOrder(own), owned: true };
-  }
-  const { data, error } = await supabase.rpc('community_trip', { p_id: id });
+  const [mine, community] = await Promise.all([
+    userId ? supabase.from('trips').select('*').eq('id', id).eq('user_id', userId).maybeSingle() : { data: null, error: null },
+    supabase.rpc('community_trip', { p_id: id }),
+  ]);
+  if (mine.error) throw mine.error;
+  if (mine.data) return { ...withOrder(mine.data), owned: true };
+  const { data, error } = community;
   if (error) throw error;
   return data && data.length > 0 ? { ...withOrder(data[0]), is_public: true, owned: false } : null;
 }

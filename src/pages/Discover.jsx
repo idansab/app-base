@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Heart, Info, Loader2, MapPin, MessageCircle, Navigation, Share2, Volume2, VolumeX } from 'lucide-react';
+import { Heart, Info, Loader2, MapPin, MessageCircle, Navigation, Play, Share2, Volume2, VolumeX } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import VideoComments from '@/components/discover/VideoComments';
@@ -25,10 +25,11 @@ function RailButton({ label, children, ...props }) {
   );
 }
 
-function VideoSlide({ video, muted, onToggleMute, comments, onOpenComments, isFavorite, onFavorite, onShare }) {
+function VideoSlide({ video, repeat = false, muted, onToggleMute, comments, onOpenComments, isFavorite, onFavorite, onShare }) {
   const ref = useRef(null);
   const slideRef = useRef(null);
   const [vertical, setVertical] = useState(true);
+  const [paused, setPaused] = useState(false); // stopped by a tap
   const place = video.places;
   const canComment = Boolean(video.created_at); // built-in fallback videos are not in the database
 
@@ -41,6 +42,7 @@ function VideoSlide({ video, muted, onToggleMute, comments, onOpenComments, isFa
       ([entry]) => {
         if (entry.isIntersecting && entry.intersectionRatio >= 0.6) el.play().catch(() => {});
         else el.pause();
+        if (!entry.isIntersecting) setPaused(false); // coming back to a video starts it again
       },
       { threshold: [0, 0.6, 1] }
     );
@@ -52,8 +54,20 @@ function VideoSlide({ video, muted, onToggleMute, comments, onOpenComments, isFa
     if (ref.current) ref.current.muted = muted;
   }, [muted]);
 
+  const togglePlay = () => {
+    const el = ref.current;
+    if (!el) return;
+    if (el.paused) {
+      el.play().catch(() => {});
+      setPaused(false);
+    } else {
+      el.pause();
+      setPaused(true);
+    }
+  };
+
   return (
-    <section ref={slideRef} className="relative h-full w-full snap-start snap-always overflow-hidden bg-black">
+    <section ref={slideRef} inert={repeat ? '' : undefined} className="relative h-full w-full snap-start snap-always overflow-hidden bg-black">
       <video
         ref={ref}
         src={video.video_url}
@@ -66,11 +80,24 @@ function VideoSlide({ video, muted, onToggleMute, comments, onOpenComments, isFa
         playsInline
         preload="metadata"
         aria-label={video.title}
-        onClick={onToggleMute}
+        onClick={togglePlay}
       />
+      {paused && (
+        <span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 flex h-20 w-20 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-sm">
+          <Play size={40} className="translate-x-0.5 fill-white" />
+        </span>
+      )}
       <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/50 to-transparent" />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
 
+      {/* the tap on the video, for the keyboard and screen readers */}
+      <button
+        type="button"
+        onClick={togglePlay}
+        className="sr-only focus:not-sr-only focus:absolute focus:right-3 focus:top-3 focus:rounded-full focus:bg-black/70 focus:px-4 focus:py-2 focus:text-white"
+      >
+        {paused ? 'הפעלת הסרטון' : 'עצירת הסרטון'}
+      </button>
       <button
         type="button"
         onClick={onToggleMute}
@@ -166,6 +193,32 @@ export default function Discover() {
     });
   }, []);
 
+  // After the last video comes a copy of the first one; once it fills the screen we move to the real first one,
+  // so the feed goes round instead of ending.
+  const loops = videos?.length > 1;
+  const handleScroll = ({ currentTarget: feed }) => {
+    if (!loops || feed.scrollTop < feed.scrollHeight - feed.clientHeight - 1) return;
+    const first = feed.firstElementChild.querySelector('video');
+    const copy = feed.lastElementChild.querySelector('video');
+    if (first && copy) first.currentTime = copy.currentTime;
+    feed.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
+  const renderSlide = (video, repeat) => (
+    <VideoSlide
+      key={repeat ? 'repeat' : video.id}
+      repeat={repeat}
+      video={video}
+      muted={muted}
+      onToggleMute={() => setMuted((m) => !m)}
+      comments={counts[video.id] || 0}
+      onOpenComments={() => setOpenVideo(video)}
+      isFavorite={video.places ? isFavorite(video.places.id) : false}
+      onFavorite={() => handleFavorite(video.places.id)}
+      onShare={() => handleShare(video)}
+    />
+  );
+
   const handleFavorite = (placeId) => {
     if (!isAuthenticated) {
       toast('צריך להתחבר כדי לשמור מקומות', {
@@ -199,7 +252,7 @@ export default function Discover() {
 
   if (videos === null) {
     return (
-      <div className="flex h-[calc(100dvh-9rem)] min-h-[420px] items-center justify-center bg-black">
+      <div className="flex h-[calc(100dvh-125px-env(safe-area-inset-bottom))] min-h-[420px] items-center justify-center bg-black">
         <Loader2 className="animate-spin text-white" />
       </div>
     );
@@ -207,21 +260,10 @@ export default function Discover() {
 
   return (
     <div className="bg-black" dir="rtl">
-      <div className="mx-auto h-[calc(100dvh-9rem)] min-h-[420px] w-full max-w-[480px] snap-y snap-mandatory overflow-y-scroll">
+      <div onScroll={handleScroll} className="mx-auto h-[calc(100dvh-125px-env(safe-area-inset-bottom))] min-h-[420px] w-full max-w-[480px] snap-y snap-mandatory overflow-y-scroll overscroll-y-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {videos.length === 0 && <p className="p-8 text-center text-white/80">עוד אין סרטונים כאן. תחזרו בקרוב.</p>}
-        {videos.map((video) => (
-          <VideoSlide
-            key={video.id}
-            video={video}
-            muted={muted}
-            onToggleMute={() => setMuted((m) => !m)}
-            comments={counts[video.id] || 0}
-            onOpenComments={() => setOpenVideo(video)}
-            isFavorite={video.places ? isFavorite(video.places.id) : false}
-            onFavorite={() => handleFavorite(video.places.id)}
-            onShare={() => handleShare(video)}
-          />
-        ))}
+        {videos.map((video) => renderSlide(video, false))}
+        {loops && renderSlide(videos[0], true)}
       </div>
       {openVideo && (
         <VideoComments

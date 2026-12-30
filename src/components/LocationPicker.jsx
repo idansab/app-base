@@ -108,16 +108,16 @@ export default function LocationPicker({ isOpen, onClose, onLocationChange, curr
     onClose();
   };
 
-  if (!isOpen) return null;
-
   return (
-    <>
+    <AnimatePresence>
+      {isOpen && (
+    <React.Fragment key="location-picker">
       {/* Backdrop */}
       <motion.div
         className="fixed inset-0 bg-black/40 backdrop-blur-sm z-40"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
+        exit={{ opacity: 0, transition: { duration: 0.25 } }}
         onClick={onClose}
       />
 
@@ -126,7 +126,7 @@ export default function LocationPicker({ isOpen, onClose, onLocationChange, curr
         className="fixed top-1/2 left-1/2 z-50 max-w-2xl w-[calc(100%-32px)] max-h-[85vh] overflow-y-auto bg-card/95 backdrop-blur-2xl rounded-3xl border border-white/30 shadow-2xl p-8"
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.95 }}
+        exit={{ opacity: 0, scale: 0.92, transition: { duration: 0.25, ease: 'easeIn' } }}
         transition={{ type: 'spring', stiffness: 300, damping: 30 }}
         style={{ x: '-50%', y: '-50%' }}
         onClick={(e) => e.stopPropagation()}
@@ -268,6 +268,8 @@ export default function LocationPicker({ isOpen, onClose, onLocationChange, curr
           </button>
         </div>
       </motion.div>
-    </>
+    </React.Fragment>
+      )}
+    </AnimatePresence>
   );
 }

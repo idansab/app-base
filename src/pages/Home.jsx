@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
-import { Search, Map as MapIcon, X, SlidersHorizontal, LayoutGrid, ChevronDown, ChevronUp } from 'lucide-react';
+import { Search, Map as MapIcon, X, SlidersHorizontal, ChevronDown, ChevronUp, Clock, Gift } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import LocationPicker from '@/components/LocationPicker';
 import PlaceCard from '@/components/PlaceCard';
@@ -15,8 +15,10 @@ import { isNoticeAccepted, onNoticeAccepted } from '@/lib/launchNotice';
 import { useAuth } from '@/lib/AuthContext';
 import { supabase } from '@/api/base44Client';
 import { fetchFullPlace, fetchPlaceList, lastPlaceList } from '@/lib/placeList';
-import { getCategory, normalizeCategory } from '@/lib/categories';
+import { categoryIcon, normalizeCategory } from '@/lib/categories';
 import { AMENITIES, hasAllAmenities, parseFeatureParam } from '@/lib/amenities';
+import KosherIcon from '@/components/common/KosherIcon';
+import ScrollStrip from '@/components/common/ScrollStrip';
 import FilterSheet from '@/components/places/FilterSheet';
 import { PlaceRow, RowsSkeleton, TopicHeader } from '@/components/places/HomeBrowse';
 import { HOME_TOPICS, dailyMix, homeRows } from '@/lib/homeFeed';
@@ -25,14 +27,14 @@ import { landingMatches } from '@/lib/landings';
 const MAP_MAX_KM = 100;
 
 const CATEGORIES = [
-  { id: 'all', label: 'הכל', emoji: '🌍' },
-  { id: 'carts', label: 'עגלות קפה ואוכל', emoji: '☕' },
-  { id: 'food', label: 'אוכל', emoji: '🍽️' },
-  { id: 'nature', label: 'טבע וטיולים', emoji: '🏞️' },
-  { id: 'nightlife', label: 'חיי לילה', emoji: '🌙' },
-  { id: 'shopping', label: 'קניות ושווקים', emoji: '🛍️' },
-  { id: 'culture', label: 'תרבות', emoji: '🎨' },
-  { id: 'attractions', label: 'אטרקציות', emoji: '🎢' },
+  { id: 'all', label: 'הכל' },
+  { id: 'carts', label: 'עגלות קפה ואוכל' },
+  { id: 'food', label: 'אוכל' },
+  { id: 'nature', label: 'טבע וטיולים' },
+  { id: 'nightlife', label: 'חיי לילה' },
+  { id: 'shopping', label: 'קניות ושווקים' },
+  { id: 'culture', label: 'תרבות' },
+  { id: 'attractions', label: 'אטרקציות' },
 ];
 
 export default function Home() {
@@ -273,18 +275,19 @@ export default function Home() {
 
   // Everything the filter sheet offers. An option that no place can match is not shown (unless it is on).
   const filterDefs = [
-    { key: 'open', group: 'זמינות', label: 'פתוח עכשיו', active: openNowOnly, toggle: () => setOpenNowOnly(v => !v), count: openCount, show: places.some(p => isOpenNow(p, now) !== null) },
-    { key: 'free', group: 'מחיר', label: 'חינם', active: freeOnly, toggle: () => setFreeOnly(v => !v), count: freeCount, show: places.some(p => p.price_level === 'free') },
+    { key: 'open', group: 'זמינות', label: 'פתוח עכשיו', icon: Clock, active: openNowOnly, toggle: () => setOpenNowOnly(v => !v), count: openCount, show: places.some(p => isOpenNow(p, now) !== null) },
+    { key: 'free', group: 'מחיר', label: 'חינם', icon: Gift, active: freeOnly, toggle: () => setFreeOnly(v => !v), count: freeCount, show: places.some(p => p.price_level === 'free') },
     ...AMENITIES.map(a => ({
       key: a.key,
       group: a.group,
       label: a.filterLabel,
+      icon: a.icon,
       active: features.includes(a.key),
       toggle: () => toggleFeature(a.key),
       count: featureCount(a.key),
       show: places.some(p => hasAllAmenities(p, [a.key])),
     })),
-    { key: 'kosher', group: 'כשרות', label: 'כשר', active: kosherOnly, toggle: () => setKosherOnly(v => !v), count: kosherCount, show: true, hint: places.some(p => p.kosher === 'kosher') ? undefined : 'עדיין לא סומנו מקומות כשרים' },
+    { key: 'kosher', group: 'כשרות', label: 'כשר', icon: KosherIcon, active: kosherOnly, toggle: () => setKosherOnly(v => !v), count: kosherCount, show: true, hint: places.some(p => p.kosher === 'kosher') ? undefined : 'עדיין לא סומנו מקומות כשרים' },
   ].filter(f => f.active || f.show);
   const activeFilters = filterDefs.filter(f => f.active);
   const clearFilters = () => {
@@ -381,11 +384,12 @@ export default function Home() {
 
       {/* Categories: an icon and a name, the chosen one is underlined */}
       {!topic && <>
-      <div className="mx-auto max-w-6xl overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="mx-auto max-w-6xl">
+        <ScrollStrip>
         <div role="group" aria-label="קטגוריות" onKeyDown={handleCategoryKeys} className="flex w-max gap-1 px-2 pt-4 md:w-full md:justify-between md:px-4">
           {CATEGORIES.map((cat) => {
             const active = selectedCategory === cat.id;
-            const Icon = cat.id === 'all' ? LayoutGrid : getCategory(cat.id).icon;
+            const Icon = categoryIcon(cat.id);
             return (
               <button
                 key={cat.id}
@@ -402,6 +406,7 @@ export default function Home() {
             );
           })}
         </div>
+        </ScrollStrip>
       </div>
       <div className="mb-4 border-t border-border" />
       </>}
@@ -461,6 +466,7 @@ export default function Home() {
             aria-label={`הסר סינון ${f.label}`}
             className="inline-flex items-center gap-1 rounded-full bg-secondary px-3 py-2 text-sm text-secondary-foreground hover:bg-accent transition-colors"
           >
+            {f.icon && <f.icon size={15} aria-hidden="true" />}
             {f.label}
             <X size={14} aria-hidden="true" />
           </button>

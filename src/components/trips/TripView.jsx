@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Bookmark, BookmarkCheck, Copy, Eye, EyeOff, Flag, Loader2, MapPin, Navigation, Pencil, Trash2 } from 'lucide-react';
+import { Bookmark, EyeOff, Flag, MapPin, Navigation, Pencil, Trash2, Users } from 'lucide-react';
 import RouteMap from '@/components/trips/RouteMap';
 import TripShare from '@/components/trips/TripShare';
 import { getCategory } from '@/lib/categories';
@@ -17,8 +17,9 @@ import {
 } from '@/lib/tripsApi';
 import { useAuth } from '@/lib/AuthContext';
 
+// equal buttons in one row: an icon with its name under it
 const btn =
-  'inline-flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary disabled:opacity-50';
+  'flex min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1.5 px-1 py-2.5 text-center text-xs font-medium leading-tight text-foreground transition-colors hover:bg-secondary disabled:opacity-50 sm:text-sm';
 
 /**
  * One trip: map, stops, sharing, and what you can do with it.
@@ -104,7 +105,7 @@ export default function TripView({ trip, stops, onChanged, onDeleted, onEdit, on
         </p>
       )}
       <div className="rounded-2xl border border-border bg-card p-5 text-right">
-        <div className="flex flex-wrap items-center justify-end gap-2 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           {trip.owned && (
             <span className={`rounded-full px-2.5 py-1 font-medium ${isPublic ? 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200' : 'bg-secondary text-secondary-foreground'}`}>
               {isPublic ? 'משותף עם הקהילה' : 'פרטי'}
@@ -114,7 +115,7 @@ export default function TripView({ trip, stops, onChanged, onDeleted, onEdit, on
         </div>
         <h1 className="mt-1 text-2xl font-bold text-foreground">{trip.title}</h1>
         {trip.description && <p className="mt-2 whitespace-pre-wrap text-muted-foreground">{trip.description}</p>}
-        <p className="mt-3 flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-sm text-muted-foreground">
+        <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
           <span>{stops.length} תחנות</span>
           {stops.length > 1 && <span>כ-{Math.round(km)} ק״מ</span>}
           <span>כ-{hours} שעות</span>
@@ -128,42 +129,40 @@ export default function TripView({ trip, stops, onChanged, onDeleted, onEdit, on
         </p>
       )}
 
-      {isPublic && <TripShare trip={trip} stopNames={stops.map((s) => s.name)} km={km} />}
-
-      <div className="flex flex-wrap gap-2">
+      <div role="group" aria-label="פעולות במסלול" aria-busy={busy} className="flex divide-x divide-x-reverse divide-border overflow-hidden rounded-2xl border border-border bg-card">
+        {isPublic && <TripShare trip={trip} stopNames={stops.map((s) => s.name)} km={km} className={btn} />}
         {trip.owned ? (
           <>
             <button type="button" className={btn} onClick={() => onEdit?.(trip)}>
-              <Pencil size={16} /> ערוך
+              <Pencil size={22} aria-hidden="true" /> ערוך
             </button>
             {isPublic ? (
               <button type="button" className={btn} onClick={unpublish} disabled={busy}>
-                <EyeOff size={16} /> הסר מהקהילה
+                <EyeOff size={22} aria-hidden="true" /> הסר מהקהילה
               </button>
             ) : (
               <button type="button" className={btn} onClick={() => setPublishing((v) => !v)} disabled={busy}>
-                <Eye size={16} /> שתף עם הקהילה
+                <Users size={22} aria-hidden="true" /> שתף עם הקהילה
               </button>
             )}
-            <button type="button" className={`${btn} text-red-600`} onClick={remove} disabled={busy}>
-              <Trash2 size={16} /> מחק
+            <button type="button" className={`${btn} !text-red-600 dark:!text-red-400`} onClick={remove} disabled={busy}>
+              <Trash2 size={22} aria-hidden="true" /> מחק
             </button>
           </>
         ) : (
           <>
-            <button type="button" className={btn} onClick={toggleSave} disabled={busy}>
-              {saved ? <BookmarkCheck size={16} className="text-primary" /> : <Bookmark size={16} />}
-              {saved ? 'שמור אצלך' : 'שמור'}
+            <button type="button" className={btn} onClick={toggleSave} disabled={busy} aria-pressed={saved}>
+              <Bookmark size={22} aria-hidden="true" className={saved ? 'fill-primary text-primary' : ''} />
+              {saved ? 'נשמר' : 'שמור'}
             </button>
             <button type="button" className={btn} onClick={copyToMine} disabled={busy}>
-              <Copy size={16} /> שכפל ועדכן
+              <Pencil size={22} aria-hidden="true" /> שכפל וערוך
             </button>
-            <button type="button" className={`${btn} text-muted-foreground`} onClick={report} disabled={busy}>
-              <Flag size={16} /> דווח
+            <button type="button" className={btn} onClick={report} disabled={busy}>
+              <Flag size={22} aria-hidden="true" /> דווח
             </button>
           </>
         )}
-        {busy && <Loader2 size={18} className="mt-2.5 animate-spin text-muted-foreground" />}
       </div>
 
       {publishing && !isPublic && (
@@ -190,10 +189,10 @@ export default function TripView({ trip, stops, onChanged, onDeleted, onEdit, on
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">{index + 1}</span>
             <button type="button" onClick={() => onOpenPlace?.(place)} className="min-w-0 flex-1 text-right">
               <span className="block truncate font-medium text-foreground">{place.name}</span>
-              <span className="flex items-center justify-end gap-1 truncate text-xs text-muted-foreground">
+              <span className="flex items-center gap-1 truncate text-xs text-muted-foreground">
+                <MapPin size={12} aria-hidden="true" />
                 {getCategory(place.category).label}
                 {place.city ? ` · ${place.city}` : ''}
-                <MapPin size={12} aria-hidden="true" />
               </span>
             </button>
             <a

@@ -1,12 +1,16 @@
 import React from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import Header from './Header';
 import BottomNav from './BottomNav';
 import Footer from './Footer';
 import { useTheme } from '@/lib/ThemeContext';
 
+// these pages fill the screen themselves: scrolling must not run out of them into the footer
+const FULL_SCREEN = ['/discover', '/community-chat'];
+
 export default function AppLayout() {
   const { isDark } = useTheme();
+  const { pathname } = useLocation();
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
@@ -18,7 +22,7 @@ export default function AppLayout() {
       </main>
 
       {/* Footer */}
-      <Footer />
+      {!FULL_SCREEN.includes(pathname) && <Footer />}
 
       {/* Bottom Navigation */}
       <BottomNav />

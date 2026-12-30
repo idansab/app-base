@@ -95,5 +95,3 @@ export function shareText({ title, stopNames, km, url }) {
   const facts = [`${stopNames.length} תחנות`, km >= 1 ? `כ-${Math.round(km)} ק״מ` : null].filter(Boolean).join(' · ');
   return [`🧭 ${title}`, facts, '', ...shown, '', 'מסלול מהקהילה ב"מה יש פה":', url].join('\n');
 }
-
-export const whatsappUrl = (text) => `https://wa.me/?text=${encodeURIComponent(text)}`;

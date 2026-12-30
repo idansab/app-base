@@ -2,23 +2,24 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 
 const AccessibilityContext = createContext();
 
+const readSaved = () => {
+  try {
+    return JSON.parse(localStorage.getItem('accessibility-settings')) || {};
+  } catch {
+    return {};
+  }
+};
+
 export function AccessibilityProvider({ children }) {
-  const [textSize, setTextSize] = useState('normal');
-  const [highContrast, setHighContrast] = useState(false);
-  const [showFocusOutline, setShowFocusOutline] = useState(false);
+  const [saved] = useState(readSaved);
+  const [textSize, setTextSize] = useState(saved.textSize || 'normal');
+  const [highContrast, setHighContrast] = useState(saved.highContrast || false);
+  const [showFocusOutline, setShowFocusOutline] = useState(saved.showFocusOutline || false);
+  // the floating button is there unless the visitor turned it off in the settings page
+  const [showButton, setShowButton] = useState(saved.showButton !== false);
 
   useEffect(() => {
-    const saved = localStorage.getItem('accessibility-settings');
-    if (saved) {
-      const settings = JSON.parse(saved);
-      setTextSize(settings.textSize || 'normal');
-      setHighContrast(settings.highContrast || false);
-      setShowFocusOutline(settings.showFocusOutline || false);
-    }
-  }, []);
-
-  useEffect(() => {
-    const settings = { textSize, highContrast, showFocusOutline };
+    const settings = { textSize, highContrast, showFocusOutline, showButton };
     localStorage.setItem('accessibility-settings', JSON.stringify(settings));
 
     const root = document.documentElement;
@@ -33,7 +34,7 @@ export function AccessibilityProvider({ children }) {
     } else {
       root.style.fontSize = '16px';
     }
-  }, [textSize, highContrast, showFocusOutline]);
+  }, [textSize, highContrast, showFocusOutline, showButton]);
 
   return (
     <AccessibilityContext.Provider
@@ -44,6 +45,8 @@ export function AccessibilityProvider({ children }) {
         setHighContrast,
         showFocusOutline,
         setShowFocusOutline,
+        showButton,
+        setShowButton,
       }}
     >
       {children}

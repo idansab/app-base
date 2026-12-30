@@ -2,18 +2,18 @@ import React, { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import { X, LocateFixed } from 'lucide-react';
 import { clusterPlaces } from '@/lib/mapCluster';
-import { normalizeCategory } from '@/lib/categories';
+import { CATEGORIES, categoryIcon, normalizeCategory } from '@/lib/categories';
 
-const MARKER = {
-  carts: { color: '#ea580c', emoji: '☕' },
-  food: { color: '#d97706', emoji: '🍽️' },
-  nature: { color: '#059669', emoji: '🏞️' },
-  nightlife: { color: '#4f46e5', emoji: '🌙' },
-  shopping: { color: '#e11d48', emoji: '🛍️' },
-  culture: { color: '#7c3aed', emoji: '🎨' },
-  attractions: { color: '#0284c7', emoji: '🎢' },
+const COLORS = {
+  carts: '#ea580c',
+  food: '#d97706',
+  nature: '#059669',
+  nightlife: '#4f46e5',
+  shopping: '#e11d48',
+  culture: '#7c3aed',
+  attractions: '#0284c7',
 };
-const FALLBACK = { color: '#64748b', emoji: '📍' };
+const FALLBACK_COLOR = '#64748b';
 
 // names are user-contributed: never put them into HTML unescaped
 const escapeHtml = (text) =>
@@ -22,17 +22,18 @@ const escapeHtml = (text) =>
 // from this zoom on, a place shows its name under the marker
 const LABEL_ZOOM = 14;
 
-const placeIcon = (place, showLabel) => {
-  const { color, emoji } = MARKER[normalizeCategory(place.category)] || FALLBACK;
+// a white ring around a filled circle, with the same icon the category has on the home page
+const placeIcon = (place, iconSvg, showLabel) => {
+  const color = COLORS[normalizeCategory(place.category)] || FALLBACK_COLOR;
   return L.divIcon({
     className: '',
-    html: `<div style="width:34px;height:34px;border-radius:50%;background:#fff;border:3px solid ${color};box-shadow:0 2px 6px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-size:17px">${emoji}</div>${
+    html: `<div style="width:36px;height:36px;border-radius:50%;background:${color};color:#fff;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center">${iconSvg}</div>${
       showLabel
-        ? `<div style="position:absolute;top:38px;left:50%;transform:translateX(-50%);max-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:600 12px Rubik,sans-serif;color:#0f172a;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;pointer-events:none">${escapeHtml(place.name)}</div>`
+        ? `<div style="position:absolute;top:40px;left:50%;transform:translateX(-50%);max-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:600 12px Rubik,sans-serif;color:#0f172a;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;pointer-events:none">${escapeHtml(place.name)}</div>`
         : ''
     }`,
-    iconSize: [34, 34],
-    iconAnchor: [17, 17],
+    iconSize: [36, 36],
+    iconAnchor: [18, 18],
   });
 };
 
@@ -65,6 +66,7 @@ export default function PlacesMap({
   const containerRef = useRef(null);
   const categoryRef = useRef(selectedCategory);
   const chipsRef = useRef(null);
+  const iconsRef = useRef(null);
   const mapRef = useRef(null);
   const placesRef = useRef(places);
   const selectRef = useRef(onSelect);
@@ -81,6 +83,10 @@ export default function PlacesMap({
     const layer = L.layerGroup().addTo(map);
     mapRef.current = map;
 
+    // Leaflet takes markers as HTML text, so the icons are read from the hidden copies rendered below
+    const iconSvg = Object.fromEntries([...iconsRef.current.children].map((el) => [el.dataset.category, el.innerHTML]));
+    const iconOf = (place) => iconSvg[normalizeCategory(place.category)] || iconSvg.other;
+
     const draw = () => {
       layer.clearLayers();
       const bounds = map.getBounds().pad(0.2);
@@ -88,7 +94,7 @@ export default function PlacesMap({
       for (const cluster of clusterPlaces(visible, map.getZoom())) {
         if (cluster.items.length === 1) {
           const place = cluster.items[0];
-          L.marker([Number(place.lat), Number(place.lng)], { icon: placeIcon(place, map.getZoom() >= LABEL_ZOOM), title: place.name })
+          L.marker([Number(place.lat), Number(place.lng)], { icon: placeIcon(place, iconOf(place), map.getZoom() >= LABEL_ZOOM), title: place.name })
             .on('click', () => selectRef.current(place))
             .addTo(layer);
         } else {
@@ -156,6 +162,12 @@ export default function PlacesMap({
   return (
     <div className="fixed inset-x-0 top-0 bottom-16 z-[35] bg-background" role="dialog" aria-label="מפת מקומות">
       <div ref={containerRef} className="absolute inset-0 z-0" />
+      <div ref={iconsRef} hidden>
+        {[...CATEGORIES.map((c) => c.key), 'other'].map((key) => {
+          const Icon = categoryIcon(key);
+          return <span key={key} data-category={key}><Icon size={18} strokeWidth={2.2} aria-hidden="true" /></span>;
+        })}
+      </div>
       <div className="absolute top-3 inset-x-3 z-[1000] flex items-center justify-between gap-2">
         <span className="rounded-full bg-card px-4 py-2 text-sm font-medium text-foreground shadow-lg border border-border">
           {places.length} מקומות
@@ -177,6 +189,7 @@ export default function PlacesMap({
               .filter((cat) => cat.id === 'all' || cat.id === selectedCategory || categoryCounts[cat.id] > 0)
               .map((cat) => {
                 const active = selectedCategory === cat.id;
+                const Icon = categoryIcon(cat.id);
                 return (
                   <button
                     key={cat.id}
@@ -189,7 +202,7 @@ export default function PlacesMap({
                         : 'border-border bg-card text-foreground hover:bg-secondary'
                     }`}
                   >
-                    <span aria-hidden="true">{cat.emoji}</span>
+                    <Icon size={18} strokeWidth={active ? 2.2 : 1.8} aria-hidden="true" />
                     {cat.label}
                     <span className={`text-xs ${active ? 'opacity-90' : 'text-muted-foreground'}`}>
                       {categoryCounts[cat.id] || 0}
