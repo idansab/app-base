@@ -60,6 +60,13 @@ describe('fetchAllRows', () => {
     ]);
   });
 
+  it('requests several pages at once and keeps the rows in order', async () => {
+    const { makeQuery, ranges } = fakeTable(47);
+    const all = await fetchAllRows(makeQuery, 10, 3);
+    expect(all.map((r) => r.id)).toEqual(Array.from({ length: 47 }, (_, i) => i));
+    expect(ranges.map(([from]) => from)).toEqual([0, 10, 20, 30, 40, 50]);
+  });
+
   it('throws the Supabase error', async () => {
     const error = { message: 'boom' };
     const makeQuery = () => ({ range: async () => ({ data: null, error }) });

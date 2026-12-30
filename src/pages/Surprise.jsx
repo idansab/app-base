@@ -5,7 +5,7 @@ import { haversineKm, formatDistance } from '@/lib/geo';
 import HoursNotice from '@/components/places/HoursNotice';
 import useUserLocation from '@/hooks/useUserLocation';
 import { supabase } from '@/api/base44Client';
-import { fetchAllRows } from '@/lib/fetchAllRows';
+import { PAGE_SIZE, fetchAllRows } from '@/lib/fetchAllRows';
 import { trackPlaceEvent } from '@/lib/trackPlace';
 import { loadSearchArea, placesInArea } from '@/lib/searchArea';
 
@@ -32,7 +32,9 @@ export default function Surprise() {
     try {
       setLoading(true);
       const places = await fetchAllRows(() =>
-        supabase.from('places').select('*').eq('status', 'approved').order('id')
+        supabase.from('places').select('*').eq('status', 'approved').order('id'),
+        PAGE_SIZE,
+        3
       );
 
       // only inside the area chosen on the home page (or 50 km around the visitor); the whole country when neither is known

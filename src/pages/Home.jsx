@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Map as MapIcon, Loader2, X, SlidersHorizontal } from 'lucide-react';
+import { Search, Map as MapIcon, X, SlidersHorizontal } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'motion/react';
 import LocationPicker from '@/components/LocationPicker';
@@ -14,7 +14,7 @@ import { isOpenNow } from '@/lib/openingHours';
 import useUserLocation from '@/hooks/useUserLocation';
 import { useAuth } from '@/lib/AuthContext';
 import { supabase } from '@/api/base44Client';
-import { fetchAllRows } from '@/lib/fetchAllRows';
+import { PAGE_SIZE, fetchAllRows } from '@/lib/fetchAllRows';
 import { normalizeCategory } from '@/lib/categories';
 import { AMENITIES, hasAllAmenities, parseFeatureParam } from '@/lib/amenities';
 import FilterSheet from '@/components/places/FilterSheet';
@@ -73,9 +73,12 @@ export default function Home() {
       try {
         setLoading(true);
         const all = await fetchAllRows(() =>
-          supabase.from('places').select('*').eq('status', 'approved').order('id')
+          supabase.from('places').select('*').eq('status', 'approved').order('id'),
+          PAGE_SIZE,
+          3
         );
         setPlaces(all);
+        setLoading(false); // the favorites below must not hold the list back
 
         // Load favorites
         const { data: { user } } = await supabase.auth.getUser();
@@ -278,17 +281,6 @@ export default function Home() {
     }
   }
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="text-center">
-          <Loader2 size={40} className="animate-spin mx-auto text-green-600 mb-4" />
-          <p className="text-foreground">טוען מקומות...</p>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="min-h-screen pb-24">
       {error && (
@@ -417,8 +409,8 @@ export default function Home() {
 
       {/* Sort Controls */}
       <div className="px-4 max-w-6xl mx-auto py-4 flex gap-2 items-center justify-end">
-        <span className="text-sm font-medium text-muted-foreground">
-          נמצאו {filteredPlaces.length} מקומות
+        <span className="text-sm font-medium text-muted-foreground" role="status">
+          {loading ? 'טוען מקומות...' : `נמצאו ${filteredPlaces.length} מקומות`}
         </span>
 
         <div className="flex gap-1">
@@ -457,7 +449,13 @@ export default function Home() {
 
       {/* Places Grid */}
       <div className="px-4 max-w-6xl mx-auto pb-8">
-        {filteredPlaces.length === 0 ? (
+        {loading ? (
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
+            {Array.from({ length: 6 }, (_, i) => (
+              <div key={i} className="h-80 rounded-2xl bg-secondary motion-safe:animate-pulse" />
+            ))}
+          </div>
+        ) : filteredPlaces.length === 0 ? (
           <div className="text-center py-12">
             <p className="text-muted-foreground mb-4">לא נמצאו מקומות שמתאימים לסינון</p>
             <button
