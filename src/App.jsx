@@ -9,6 +9,7 @@ import { ThemeProvider } from '@/lib/ThemeContext';
 import { AccessibilityProvider } from '@/lib/AccessibilityContext';
 import AccessibilityMenu from '@/components/AccessibilityMenu';
 import CookieConsent from '@/components/CookieConsent';
+import LaunchNotice from '@/components/LaunchNotice';
 import ScrollToTop from './components/ScrollToTop';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import AdminProtectedRoute from '@/components/AdminProtectedRoute';
@@ -110,6 +111,7 @@ function App() {
               <AuthenticatedApp />
               <AccessibilityMenu />
               <CookieConsent />
+              <LaunchNotice />
             </Router>
             <Toaster />
           </QueryClientProvider>

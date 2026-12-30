@@ -11,6 +11,7 @@ import { saveSearchArea } from '@/lib/searchArea';
 import { haversineKm } from '@/lib/geo';
 import { isOpenNow } from '@/lib/openingHours';
 import useUserLocation from '@/hooks/useUserLocation';
+import { isNoticeAccepted, onNoticeAccepted } from '@/lib/launchNotice';
 import { useAuth } from '@/lib/AuthContext';
 import { supabase } from '@/api/base44Client';
 import { fetchFullPlace, fetchPlaceList, lastPlaceList } from '@/lib/placeList';
@@ -107,7 +108,10 @@ export default function Home() {
     if (!inTopic) openedTopicHere.current = false;
     window.scrollTo({ top: inTopic ? 0 : homeScroll.current, behavior: 'instant' });
   }, [topicSlug]);
-  const { location: autoLocation, request: requestLocation } = useUserLocation({ auto: true });
+  // on a first visit the browser's location question waits until the launch notice is approved
+  const [noticeAccepted, setNoticeAccepted] = useState(() => isNoticeAccepted());
+  useEffect(() => onNoticeAccepted(() => setNoticeAccepted(true)), []);
+  const { location: autoLocation, request: requestLocation } = useUserLocation({ auto: noticeAccepted });
 
   // Sorting by distance: ask the browser; without an answer the visitor picks a place by hand
   const handleNearMe = async () => {

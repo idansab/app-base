@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { APP_VERSION } from '@/lib/version';
 import PasswordRules from '@/components/common/PasswordRules';
 import { authErrorMessage, passwordProblem } from '@/lib/passwordRules';
 import { useNavigate } from 'react-router-dom';
@@ -251,7 +252,7 @@ export default function Settings() {
           <div className="space-y-3 text-right">
             <div className="flex items-center justify-between">
               <span className="text-sm text-muted-foreground">גרסה</span>
-              <span className="font-medium text-foreground">1.0.0</span>
+              <span className="font-medium text-foreground" dir="ltr">{APP_VERSION}</span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-sm text-muted-foreground">שם האפליקציה</span>

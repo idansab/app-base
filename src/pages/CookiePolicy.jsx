@@ -25,7 +25,7 @@ export default function CookiePolicy() {
         <section>
           <h2 className="text-2xl font-bold mb-4">מדיניות העוגיות של אתר מה יש פה?</h2>
           <p className="text-muted-foreground mb-4">
-            עדכון אחרון: 11 באוקטובר 2026
+            עדכון אחרון: 30 בדצמבר 2026
           </p>
         </section>
 
@@ -44,6 +44,7 @@ export default function CookiePolicy() {
           <ul className="list-disc list-inside space-y-2 text-foreground">
             <li><strong>התחברות:</strong> אם נרשמת, פרטי ההתחברות נשמרים באחסון המקומי של הדפדפן כדי שלא תצטרך להתחבר מחדש בכל ביקור</li>
             <li><strong>העדפות תצוגה:</strong> מצב יום או לילה והגדרות הנגישות שבחרת</li>
+            <li><strong>הודעת ההרצה:</strong> מועד אישור ההודעה על תקופת ההרצה, כדי שלא נציג אותה שוב</li>
           </ul>
           <p className="text-foreground leading-relaxed">
             איננו משתמשים בעוגיות פרסום, בעוגיות מעקב או במידע שמזהה אותך מעבר לביקור באתר.

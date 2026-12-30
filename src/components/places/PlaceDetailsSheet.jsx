@@ -16,6 +16,7 @@ import PlaceActions from '@/components/places/PlaceActions';
 import { fetchPlaceTips, formatTipDate } from '@/lib/placeTips';
 import WaterSafetyNote from '@/components/places/WaterSafetyNote';
 import PlaceAmenities from '@/components/places/PlaceAmenities';
+import useBodyScrollLock from '@/hooks/useBodyScrollLock';
 import { supabase } from '@/api/base44Client';
 
 export default function PlaceDetailsSheet({ isOpen, onClose, place: placeProp, userLocation, isFavorite, onFavoriteToggle }) {
@@ -41,14 +42,7 @@ export default function PlaceDetailsSheet({ isOpen, onClose, place: placeProp, u
   }, [isOpen, placeProp?.id]);
 
   // Lock body scroll when modal is open
-  React.useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = 'auto';
-    }
-    return () => { document.body.style.overflow = 'auto'; };
-  }, [isOpen]);
+  useBodyScrollLock(isOpen);
 
   const distance = userLocation && place
     ? haversineKm(userLocation.lat, userLocation.lng, place.lat, place.lng)

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { APP_VERSION } from '@/lib/version';
 import { motion } from 'motion/react';
 import { Sparkles, Users, MapPin, Zap, Mail, MessageSquare } from 'lucide-react';
 import FeedbackDialog from '@/components/FeedbackDialog';
@@ -164,7 +165,7 @@ export default function About() {
 
         {/* Version */}
         <div className="text-center text-xs text-muted-foreground py-4">
-          <p>מה יש פה? v1.0.0</p>
+          <p>מה יש פה? גרסה {APP_VERSION}</p>
           <p>בנוי בשמחה עבור קהילת המטיילים בישראל 🇮🇱</p>
         </div>
       </div>
