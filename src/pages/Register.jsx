@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import BackButton from '@/components/common/BackButton';
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 import Turnstile, { TURNSTILE_SITE_KEY } from '@/components/common/Turnstile';
@@ -68,7 +69,10 @@ export default function Register() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background px-4">
+    <div className="min-h-screen flex flex-col items-center justify-center bg-background px-4 py-6">
+      <div className="mb-3 w-full max-w-md">
+        <BackButton />
+      </div>
       <div className="w-full max-w-md bg-card rounded-lg shadow border border-border p-8">
         <h1 className="text-2xl font-bold mb-6 text-foreground">הרשמה</h1>
 

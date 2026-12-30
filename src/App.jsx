@@ -77,7 +77,7 @@ const AuthenticatedApp = () => {
         <Route path="/cookies" element={<CookiePolicy />} />
       </Route>
 
-      <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login" replace />} />}>
+      <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
           <Route path="/favorites" element={<Favorites />} />
           <Route path="/contribute" element={<Contribute />} />

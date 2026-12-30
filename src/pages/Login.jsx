@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { authErrorMessage } from '@/lib/passwordRules';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
+import BackButton from '@/components/common/BackButton';
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 import Turnstile, { TURNSTILE_SITE_KEY } from '@/components/common/Turnstile';
@@ -25,7 +26,7 @@ export default function Login() {
       await signIn(email, password, captcha);
       // חזור לדף שניסה להיכנס אליו, או להome
       const from = location.state?.from;
-      navigate(from?.pathname ? `${from.pathname}${from.search || ''}` : '/');
+      navigate(from?.pathname ? `${from.pathname}${from.search || ''}` : '/', { replace: true });
     } catch (err) {
       // Better error messages
       setError(authErrorMessage(err));
@@ -36,7 +37,10 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background px-4">
+    <div className="min-h-screen flex flex-col items-center justify-center bg-background px-4 py-6">
+      <div className="mb-3 w-full max-w-md">
+        <BackButton />
+      </div>
       <div className="w-full max-w-md bg-card rounded-lg shadow border border-border p-8">
         <h1 className="text-2xl font-bold mb-6 text-foreground">התחברות</h1>
 

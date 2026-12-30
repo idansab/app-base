@@ -15,3 +15,8 @@
 
 /placeholders/*
   Cache-Control: public, max-age=604800
+  Cloudflare-CDN-Cache-Control: no-store
+
+/photos/*
+  Cache-Control: public, max-age=604800
+  Cloudflare-CDN-Cache-Control: no-store

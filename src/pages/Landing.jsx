@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowRight, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import PlaceCard from '@/components/PlaceCard';
+import BackButton from '@/components/common/BackButton';
 import { supabase } from '@/api/base44Client';
 import { LIST_COLUMNS } from '@/lib/placeColumns';
 import useFavorites from '@/hooks/useFavorites';
@@ -62,14 +63,7 @@ export default function Landing({ kind }) {
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-8" dir="rtl">
-      <button
-        type="button"
-        onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/'))}
-        className="mb-5 flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-card px-4 text-sm font-medium transition-colors hover:bg-secondary"
-      >
-        <ArrowRight size={18} aria-hidden="true" />
-        חזרה
-      </button>
+      <BackButton className="mb-5" />
       <header className="text-right mb-8">
         <h1 className="text-3xl md:text-4xl font-black mb-3">{landing.h1}</h1>
         <p className="text-muted-foreground max-w-3xl">{landing.intro}</p>
