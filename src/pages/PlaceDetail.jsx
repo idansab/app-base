@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { X, MapPin, Star, Heart, Navigation, Share2, Loader2, AlertCircle, Sparkles } from 'lucide-react';
+import { X, MapPin, Star, Loader2, AlertCircle, Sparkles } from 'lucide-react';
+import { toast } from 'sonner';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { haversineKm, formatDistance } from '@/lib/geo';
 import useUserLocation from '@/hooks/useUserLocation';
@@ -13,7 +13,9 @@ import { PlaceHours, PlaceKosher } from '@/components/places/PlaceHours';
 import { OpenBadge, KosherBadge } from '@/components/places/PlaceBadges';
 import { getPlaceImages } from '@/lib/placeImages';
 import { trackPlaceEvent } from '@/lib/trackPlace';
-import { handleSharePlace } from '@/lib/sharePlace';
+import { getCategory } from '@/lib/categories';
+import { fetchPlaceTips, formatTipDate } from '@/lib/placeTips';
+import PlaceActions from '@/components/places/PlaceActions';
 import ClaimPlace from '@/components/places/ClaimPlace';
 import SuggestEdit from '@/components/places/SuggestEdit';
 import PlaceLegalNote from '@/components/common/PlaceLegalNote';
@@ -21,87 +23,6 @@ import WaterSafetyNote from '@/components/places/WaterSafetyNote';
 import PlaceAmenities from '@/components/places/PlaceAmenities';
 import { getPlaceAmenities } from '@/lib/amenities';
 import { LANDINGS, landingMatches, landingPath } from '@/lib/landings';
-
-const SkeletonLine = ({ width = 'w-full', height = 'h-3' }) => (
-  <motion.div
-    animate={{ opacity: [0.5, 1, 0.5] }}
-    transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
-    className={`bg-muted rounded-lg ${width} ${height}`}
-  />
-);
-
-const DirectionalButton = ({ children, as = 'button', ...props }) => {
-  const Tag = as === 'a' ? motion.a : motion.button; // a real link, so the browser actually navigates
-  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
-
-  const handleMouseMove = (e) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    setMousePos({
-      x: e.clientX - rect.left,
-      y: e.clientY - rect.top,
-    });
-  };
-
-  return (
-    <Tag
-      {...props}
-      onMouseMove={handleMouseMove}
-      whileHover={{ scale: 1.02 }}
-      whileTap={{ scale: 0.98, y: -1 }}
-      transition={{ type: 'spring', stiffness: 100, damping: 20 }}
-      className={`relative overflow-hidden rounded-2xl font-medium transition-all ${props.className}`}
-    >
-      {/* Directional fill on hover */}
-      <motion.div
-        initial={{ clipPath: 'inset(0 100% 0 0)' }}
-        whileHover={{ clipPath: 'inset(0 0 0 0)' }}
-        transition={{ duration: 0.3 }}
-        className="absolute inset-0 bg-gradient-to-l from-green-700/20 pointer-events-none"
-      />
-      <span className="relative z-10">{children}</span>
-    </Tag>
-  );
-};
-
-const BreathingPulse = ({ children, delay = 0 }) => (
-  <motion.div
-    animate={{ scale: [1, 1.05, 1] }}
-    transition={{
-      duration: 2.5,
-      repeat: Infinity,
-      delay,
-      ease: 'easeInOut',
-    }}
-  >
-    {children}
-  </motion.div>
-);
-
-const SpotlightBorder = ({ children }) => {
-  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
-
-  return (
-    <motion.div
-      onMouseMove={(e) => {
-        const rect = e.currentTarget.getBoundingClientRect();
-        setMousePos({
-          x: e.clientX - rect.left,
-          y: e.clientY - rect.top,
-        });
-      }}
-      className="relative"
-    >
-      {/* Animated spotlight border */}
-      <motion.div
-        animate={{
-          background: `radial-gradient(600px at ${mousePos.x}px ${mousePos.y}px, rgba(22, 163, 74, 0.2), transparent 80%)`,
-        }}
-        className="absolute inset-0 rounded-2xl pointer-events-none"
-      />
-      {children}
-    </motion.div>
-  );
-};
 
 export default function PlaceDetail() {
   const { id } = useParams();
@@ -147,6 +68,13 @@ export default function PlaceDetail() {
     loadPlace();
   }, [id]);
 
+  useEffect(() => {
+    let active = true;
+    setTips([]);
+    fetchPlaceTips(id).then((rows) => active && setTips(rows)).catch(console.error);
+    return () => { active = false; };
+  }, [id]);
+
   // one anonymous 'view' per visitor and place
   useEffect(() => {
     if (place?.id) trackPlaceEvent(place.id, 'view');
@@ -154,10 +82,13 @@ export default function PlaceDetail() {
 
   const handleFavoriteToggle = async () => {
     if (!place) return;
-    if (!isFavorite) trackPlaceEvent(place.id, 'favorite');
     try {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
+      if (!user) {
+        toast.error('יש להתחבר כדי לשמור מועדפים');
+        return;
+      }
+      if (!isFavorite) trackPlaceEvent(place.id, 'favorite');
 
       if (isFavorite) {
         const { error } = await supabase
@@ -206,16 +137,14 @@ export default function PlaceDetail() {
     }
   };
 
+  // Someone who opened a shared link has no page of ours to go back to
+  const goBack = () => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/'));
+
   // Loading skeleton
   if (loading) {
     return (
       <div className="min-h-[100dvh] bg-card flex items-center justify-center">
-        <motion.div
-          animate={{ rotate: 360 }}
-          transition={{ duration: 2, repeat: Infinity, ease: 'linear' }}
-        >
-          <Loader2 size={40} className="text-green-600" />
-        </motion.div>
+        <Loader2 size={40} className="text-green-600 animate-spin" />
       </div>
     );
   }
@@ -224,21 +153,17 @@ export default function PlaceDetail() {
   if (error || !place) {
     return (
       <div className="min-h-[100dvh] bg-gradient-to-b from-red-50 to-background flex items-center justify-center px-6 dark:from-red-950/40">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="text-center max-w-md"
-        >
+        <div className="text-center max-w-md">
           <AlertCircle size={56} className="mx-auto text-red-600 mb-4" />
           <h1 className="text-2xl font-bold text-foreground mb-2">משהו השתבש</h1>
           <p className="text-muted-foreground mb-6">לא הצלחנו לטעון את הפרטים. בואו נחזור.</p>
           <button
-            onClick={() => navigate(-1)}
+            onClick={goBack}
             className="px-6 py-3 bg-green-600 text-white rounded-2xl font-medium hover:bg-green-700 transition-colors"
           >
             חזור
           </button>
-        </motion.div>
+        </div>
       </div>
     );
   }
@@ -247,285 +172,154 @@ export default function PlaceDetail() {
     ? haversineKm(userLocation.lat, userLocation.lng, place.lat, place.lng)
     : null;
 
+  const images = getPlaceImages(place);
+  const illustration = placeholderFor(place);
+  const category = getCategory(place.category);
+  const CategoryIcon = category.icon;
+  const text = place.description || place.short_description;
+
   return (
-    <div className="min-h-[100dvh] bg-card" data-page="place">
-      {/* ASYMMETRIC HERO SECTION */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        className="relative min-h-[100dvh] md:min-h-96 bg-gradient-to-br from-slate-100 to-muted overflow-hidden"
-      >
-        {/* Background Image */}
-        {getPlaceImages(place)[0] && (
-          <motion.img
-            initial={{ scale: 1.1 }}
-            animate={{ scale: 1 }}
-            transition={{ duration: 0.6 }}
-            src={getPlaceImages(place)[0]}
-            alt={place.name}
-            className="absolute inset-0 w-full h-full object-cover"
-          />
-        )}
-
-        {/* Overlay gradient */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
-
-        {/* Mobile: Full overlay, Desktop: Asymmetric split */}
-        <div className="absolute inset-0 md:bg-gradient-to-r md:from-white/95 md:via-white/50 md:to-transparent" />
-
-        {/* Close Button */}
-        <button
-          onClick={() => navigate(-1)}
-          className="absolute top-6 right-6 p-2 bg-card/90 rounded-full hover:bg-card transition-colors z-20"
-        >
-          <X size={24} />
-        </button>
-
-        {/* Content: Split asymmetric layout */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-          className="absolute inset-0 flex flex-col justify-end md:justify-center p-6 md:p-12 md:pr-[60%] text-white md:text-gray-900"
-        >
-          <h1 className="text-5xl md:text-6xl font-bold mb-4 tracking-tighter leading-tight">
-            {place.name}
-          </h1>
-
-          {/* Meta info */}
-          <div className="flex items-center gap-6 justify-start md:justify-start mb-6">
-            {place.rating && (
-              <BreathingPulse>
-                <div className="flex items-center gap-2">
-                  <Star size={24} className="fill-yellow-400 text-yellow-400" />
-                  <span className="text-lg font-semibold">{place.rating.toFixed(1)}</span>
-                </div>
-              </BreathingPulse>
+    <div className="bg-background" data-page="place">
+      <div className="mx-auto max-w-6xl md:grid md:grid-cols-2 md:items-start md:gap-8 md:px-8 md:pt-8">
+        {/* Photo: a third of a phone screen, so the name and the actions fit under it */}
+        <div className="overflow-hidden md:sticky md:top-24 md:rounded-3xl">
+          <div className="relative h-[34dvh] min-h-56 max-h-80 bg-muted md:h-[440px] md:max-h-none">
+            <img
+              src={images[0] || illustration}
+              alt={images[0] ? place.name : ''}
+              className="h-full w-full object-cover"
+            />
+            {!images[0] && (
+              <span className="absolute bottom-3 left-3 rounded-full bg-black/70 px-3 py-1 text-xs font-medium text-white">
+                להמחשה בלבד
+              </span>
             )}
-
-            {distance != null && (
-              <div className="flex items-center gap-2 text-lg">
-                <MapPin size={20} />
-                {formatDistance(distance)}
-              </div>
-            )}
+            <button
+              type="button"
+              onClick={goBack}
+              aria-label="סגור"
+              className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-card/90 text-foreground shadow-md transition-colors hover:bg-card"
+            >
+              <X size={22} aria-hidden="true" />
+            </button>
           </div>
+          <PhotoCredit url={images[0]} credit={place.image_credits?.[images[0]]} />
+        </div>
 
-          <div className="flex flex-wrap gap-2 mb-4">
-            <OpenBadge place={place} />
-            <KosherBadge place={place} />
-          </div>
+        <div className="space-y-5 px-4 pb-8 pt-5 md:px-0 md:pt-0">
+          <header>
+            <p className="mb-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-medium text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                <CategoryIcon size={16} aria-hidden="true" />
+                {category.label}
+              </span>
+              {(place.city || distance != null) && (
+                <span className="inline-flex items-center gap-1.5">
+                  <MapPin size={16} aria-hidden="true" />
+                  {[place.city, distance != null && `${formatDistance(distance)} ממך`].filter(Boolean).join(' · ')}
+                </span>
+              )}
+              {place.rating && (
+                <span className="inline-flex items-center gap-1">
+                  <Star size={16} className="fill-yellow-400 text-yellow-400" aria-hidden="true" />
+                  {place.rating.toFixed(1)}
+                </span>
+              )}
+            </p>
+            <h1 className="text-3xl font-bold leading-tight tracking-tight text-foreground md:text-4xl">{place.name}</h1>
+            <div className="mt-2 flex flex-wrap gap-2 empty:hidden">
+              <OpenBadge place={place} />
+              <KosherBadge place={place} />
+            </div>
+          </header>
 
-          {/* Short description */}
-          {place.short_description && (
-            <p className="text-base md:text-lg max-w-[40ch] leading-relaxed opacity-90">
-              {place.short_description}
+          <PlaceActions place={place} isFavorite={isFavorite} onFavoriteToggle={handleFavoriteToggle} />
+
+          {text && <p className="max-w-[65ch] text-base leading-relaxed text-foreground">{text}</p>}
+
+          <WaterSafetyNote place={place} />
+
+          {(place.opening_schedule || place.opening_hours) && (
+            <div className="rounded-2xl border border-border/60 bg-card p-4">
+              <PlaceHours place={place} />
+            </div>
+          )}
+
+          {(place.kosher === 'kosher' || place.kosher === 'not_kosher') && (
+            <div className="rounded-2xl border border-border/60 bg-card p-4">
+              <PlaceKosher place={place} />
+            </div>
+          )}
+
+          {getPlaceAmenities(place).length > 0 && (
+            <div className="rounded-2xl border border-border/60 bg-card p-4">
+              <PlaceAmenities place={place} />
+            </div>
+          )}
+
+          {place.address && place.address !== place.city && (
+            <p className="flex items-center gap-2 text-sm text-foreground">
+              <MapPin size={18} className="shrink-0 text-green-700 dark:text-green-400" aria-hidden="true" />
+              {place.address}
             </p>
           )}
-        </motion.div>
-      </motion.div>
 
-      <PhotoCredit url={getPlaceImages(place)[0]} credit={place.image_credits?.[getPlaceImages(place)[0]]} />
+          <PlaceLinks place={place} />
+          <PlaceLandingLinks place={place} />
+        </div>
+      </div>
 
-      {/* CONTENT SECTION */}
-      <div className="px-4 md:px-8 py-12 max-w-6xl mx-auto">
-        {/* Quick Stats with Breathing Pulse */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12"
-        >
-          {(place.opening_schedule || place.opening_hours) && (
-            <BreathingPulse delay={0}>
-              <div className="p-6 bg-card rounded-3xl border border-border/50 shadow-[0_20px_40px_-15px_rgba(0,0,0,0.05)]">
-                <PlaceHours place={place} />
-              </div>
-            </BreathingPulse>
-          )}
-
-          {place.phone && (
-            <BreathingPulse delay={0.2}>
-              <a
-                href={`tel:${place.phone}`}
-                onClick={() => trackPlaceEvent(place.id, 'call')}
-                className="p-6 bg-card rounded-3xl border border-green-200 shadow-[0_20px_40px_-15px_rgba(22,163,74,0.08)] text-right hover:shadow-[0_20px_40px_-15px_rgba(22,163,74,0.15)] transition-shadow dark:border-green-800"
-              >
-                <p className="text-xs font-medium text-muted-foreground mb-2 tracking-tight">טלפון</p>
-                <p className="text-xl font-bold text-green-600">{place.phone}</p>
-              </a>
-            </BreathingPulse>
-          )}
-        </motion.div>
-
-        <WaterSafetyNote place={place} className="mb-6" />
-
-        <PlaceLinks place={place} className="mb-8" />
-
-        <PlaceLandingLinks place={place} />
-
-        {getPlaceAmenities(place).length > 0 && (
-          <div className="mb-8 p-6 bg-card rounded-3xl border border-border/50">
-            <PlaceAmenities place={place} />
-          </div>
-        )}
-
-        {(place.kosher === 'kosher' || place.kosher === 'not_kosher') && (
-          <div className="mb-8 p-6 bg-card rounded-3xl border border-border/50">
-            <PlaceKosher place={place} />
-          </div>
-        )}
-
-        {getPlaceImages(place).length > 1 && (
-          <section className="mb-12" aria-label="גלריית תמונות">
-            <h2 className="text-xl font-bold text-right mb-4">תמונות</h2>
-            <ImageCarousel images={getPlaceImages(place)} title={place.name} credits={place.image_credits} placeholder={placeholderFor(place)} />
+      <div className="mx-auto max-w-3xl space-y-10 px-4 pb-12 md:pt-8">
+        {images.length > 1 && (
+          <section aria-label="גלריית תמונות">
+            <h2 className="mb-4 text-xl font-bold">תמונות</h2>
+            <ImageCarousel images={images} title={place.name} credits={place.image_credits} placeholder={illustration} />
           </section>
         )}
 
-        {/* Navigation & Actions - Directional buttons */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ delay: 0.1 }}
-          className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-12"
-        >
-          {place.lat && place.lng && (
-            <DirectionalButton
-              as="a"
-              href={`https://waze.com/ul?ll=${place.lat},${place.lng}&navigate=yes`}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => trackPlaceEvent(place.id, 'navigate')}
-              className="p-4 bg-green-600 text-white flex items-center justify-center gap-2"
-            >
-              <Navigation size={20} />
-              ניווט ב-Waze
-            </DirectionalButton>
+        <section className="border-t border-border pt-8">
+          <h2 className="mb-4 text-2xl font-bold tracking-tight">טיפים מהקהילה</h2>
+
+          {tips.length > 0 && (
+            <ul className="mb-6 space-y-3">
+              {tips.map((tip) => (
+                <li key={tip.id} className="rounded-2xl border border-border/60 bg-card p-4">
+                  <p className="whitespace-pre-line leading-relaxed text-foreground">{tip.content}</p>
+                  <p className="mt-2 text-xs text-muted-foreground">{formatTipDate(tip.created_at)}</p>
+                </li>
+              ))}
+            </ul>
           )}
 
-          <DirectionalButton
-            onClick={handleFavoriteToggle}
-            className={`p-4 flex items-center justify-center gap-2 ${
-              isFavorite
-                ? 'bg-red-100 text-red-600 hover:bg-red-200 dark:bg-red-950/50 dark:text-red-400 dark:hover:bg-red-950'
-                : 'bg-secondary text-foreground hover:bg-accent'
-            }`}
-          >
-            <Heart size={20} className={isFavorite ? 'fill-current' : ''} />
-            {isFavorite ? 'שמור' : 'שמור'}
-          </DirectionalButton>
-
-          <DirectionalButton
-            onClick={() => handleSharePlace(place)}
-            className="p-4 bg-secondary text-foreground flex items-center justify-center gap-2"
-          >
-            <Share2 size={20} />
-            שתף
-          </DirectionalButton>
-        </motion.div>
-
-        {/* Description with better spacing */}
-        {place.description && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ delay: 0.15 }}
-            className="mb-16 p-8 bg-gradient-to-br from-background to-background rounded-3xl border border-border/50 text-right"
-          >
-            <p className="text-lg text-foreground leading-relaxed max-w-[65ch]">{place.description}</p>
-          </motion.div>
-        )}
-
-        {/* Community Tips Section */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ delay: 0.2 }}
-          className="border-t border-border pt-12"
-        >
-          <h2 className="text-4xl font-bold text-right mb-2 tracking-tighter">טיפים מהקהילה</h2>
-          <p className="text-muted-foreground text-right mb-8 max-w-[65ch]">שתפו ניסיונות וטיפים עם הקהילה</p>
-
-          {/* Add Tip Form */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="mb-12 p-8 bg-gradient-to-br from-green-50 to-background rounded-3xl border-2 border-green-200 text-right dark:from-green-950/40 dark:border-green-800"
-          >
-            <label className="block text-sm font-semibold text-foreground mb-3">כתוב טיפ</label>
+          <div className="rounded-2xl border border-green-200 bg-green-50 p-4 dark:border-green-800 dark:bg-green-950/40">
+            <label htmlFor="new-tip" className="mb-2 block font-semibold text-foreground">
+              {tips.length > 0 ? 'יש לך טיפ להוסיף?' : 'היית כאן? הטיפ שלך יהיה הראשון'}
+            </label>
             <textarea
+              id="new-tip"
               value={newTipText}
               onChange={(e) => setNewTipText(e.target.value)}
-              placeholder="שתף משהו שידוע לך על המקום..."
-              className="w-full p-4 border border-green-300 rounded-2xl text-right resize-none focus:outline-none focus:ring-2 focus:ring-green-600 focus:border-transparent mb-4 bg-card dark:border-green-800"
-              rows={4}
+              placeholder="חניה, שעה טובה להגיע, מה כדאי להביא..."
+              className="mb-3 w-full resize-none rounded-xl border border-green-300 bg-card p-3 text-right focus:outline-none focus:ring-2 focus:ring-green-600 dark:border-green-800"
+              rows={3}
               maxLength={2000}
             />
             {tipNotice && (
-              <p role="status" className="text-sm text-green-700 mb-4 dark:text-green-300">{tipNotice}</p>
+              <p role="status" className="mb-3 text-sm text-green-800 dark:text-green-300">{tipNotice}</p>
             )}
-            <DirectionalButton
+            <button
+              type="button"
               onClick={handleAddTip}
               disabled={submittingTip || !newTipText.trim()}
-              className="w-full p-4 bg-green-600 text-white disabled:opacity-50"
+              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-green-700 px-4 font-medium text-white transition-colors hover:bg-green-800 disabled:opacity-50"
             >
-              {submittingTip ? (
-                <span className="flex items-center justify-center gap-2">
-                  <Loader2 size={18} className="animate-spin" />
-                  שולח...
-                </span>
-              ) : (
-                <span className="flex items-center justify-center gap-2">
-                  <Sparkles size={18} />
-                  שיתף טיפ
-                </span>
-              )}
-            </DirectionalButton>
-          </motion.div>
+              {submittingTip ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : <Sparkles size={18} aria-hidden="true" />}
+              {submittingTip ? 'שולח...' : 'שליחת טיפ'}
+            </button>
+          </div>
+        </section>
 
-          {/* Tips List with Spotlight */}
-          <AnimatePresence>
-            {tips.length > 0 ? (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="space-y-4"
-              >
-                {tips.map((tip, i) => (
-                  <SpotlightBorder key={tip.id}>
-                    <motion.div
-                      initial={{ opacity: 0, y: 12 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: i * 0.1 }}
-                      className="p-6 bg-card rounded-2xl border border-border/50 text-right hover:shadow-[0_20px_40px_-15px_rgba(0,0,0,0.1)] transition-shadow"
-                    >
-                      <p className="text-base text-foreground mb-3 leading-relaxed">{tip.content}</p>
-                      <p className="text-xs font-medium text-muted-foreground">עכשיו</p>
-                    </motion.div>
-                  </SpotlightBorder>
-                ))}
-              </motion.div>
-            ) : (
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="text-center py-16 bg-gradient-to-b from-background to-background rounded-3xl border border-border/50"
-              >
-                <Sparkles size={40} className="mx-auto text-muted-foreground mb-4" />
-                <p className="text-lg text-muted-foreground font-medium mb-2">עדיין אין טיפים</p>
-                <p className="text-muted-foreground">היה הראשון לשתף משהו עם הקהילה!</p>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </motion.div>
-
-        <div className="mt-12 max-w-md mx-auto">
+        <div className="mx-auto max-w-md">
           <ClaimPlace place={place} onPlaceUpdated={setPlace} />
           <SuggestEdit place={place} className="mt-3" />
           <PlaceLegalNote place={place} className="mt-4" />
@@ -545,7 +339,7 @@ function PlaceLandingLinks({ place }) {
   ].filter(Boolean);
   if (!links.length) return null;
   return (
-    <nav aria-label="עוד מקומות דומים" className="mb-8 flex flex-wrap gap-2 justify-start">
+    <nav aria-label="עוד מקומות דומים" className="flex flex-wrap gap-2">
       {links.map((l) => (
         <Link
           key={l.to}

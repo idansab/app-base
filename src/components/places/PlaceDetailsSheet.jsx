@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, MapPin, Phone, Heart, Share2, Navigation } from 'lucide-react';
+import { X, MapPin, Phone } from 'lucide-react';
 import { haversineKm, formatDistance } from '@/lib/geo';
 import ImageCarousel from '@/components/ImageCarousel';
 import { placeholderFor } from '@/lib/placeholders';
@@ -12,7 +12,8 @@ import PlaceLinks from '@/components/places/PlaceLinks';
 import ClaimPlace from '@/components/places/ClaimPlace';
 import SuggestEdit from '@/components/places/SuggestEdit';
 import PlaceLegalNote from '@/components/common/PlaceLegalNote';
-import { handleSharePlace } from '@/lib/sharePlace';
+import PlaceActions from '@/components/places/PlaceActions';
+import { fetchPlaceTips, formatTipDate } from '@/lib/placeTips';
 import WaterSafetyNote from '@/components/places/WaterSafetyNote';
 import PlaceAmenities from '@/components/places/PlaceAmenities';
 import { supabase } from '@/api/base44Client';
@@ -30,6 +31,14 @@ export default function PlaceDetailsSheet({ isOpen, onClose, place: placeProp, u
   const [tips, setTips] = useState([]);
   const [newTipText, setNewTipText] = useState('');
   const [submittingTip, setSubmittingTip] = useState(false);
+
+  useEffect(() => {
+    setTips([]);
+    if (!isOpen || !placeProp?.id) return undefined;
+    let active = true;
+    fetchPlaceTips(placeProp.id).then((rows) => active && setTips(rows)).catch(console.error);
+    return () => { active = false; };
+  }, [isOpen, placeProp?.id]);
 
   // Lock body scroll when modal is open
   React.useEffect(() => {
@@ -108,9 +117,16 @@ export default function PlaceDetailsSheet({ isOpen, onClose, place: placeProp, u
 
         <div className="p-6 space-y-6">
           {/* Hero Image Carousel */}
-          {getPlaceImages(place).length > 0 && (
-            <ImageCarousel images={getPlaceImages(place)} title={place.name} credits={place.image_credits} placeholder={placeholderFor(place)} />
-          )}
+          <ImageCarousel images={getPlaceImages(place)} title={place.name} credits={place.image_credits} placeholder={placeholderFor(place)} />
+
+          <PlaceActions
+            place={place}
+            isFavorite={isFavorite}
+            onFavoriteToggle={() => {
+              if (!isFavorite) trackPlaceEvent(place.id, 'favorite');
+              onFavoriteToggle();
+            }}
+          />
 
           {(place.opening_schedule || place.kosher === 'kosher') && (
             <div className="flex flex-wrap gap-2 justify-end">
@@ -203,49 +219,6 @@ export default function PlaceDetailsSheet({ isOpen, onClose, place: placeProp, u
           <SuggestEdit place={place} />
           <PlaceLegalNote place={place} />
 
-          {/* Action Buttons */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.3 }}
-            className="flex gap-3"
-          >
-            <button
-              onClick={() => {
-                if (!isFavorite) trackPlaceEvent(place.id, 'favorite');
-                onFavoriteToggle();
-              }}
-              className={`flex-1 p-3 rounded-2xl font-medium transition-all ${
-                isFavorite
-                  ? 'bg-red-100 text-red-600 hover:bg-red-200 dark:bg-red-950/50 dark:text-red-400 dark:hover:bg-red-950'
-                  : 'bg-secondary text-foreground hover:bg-accent'
-              }`}
-            >
-              <Heart size={20} className={isFavorite ? 'fill-current' : ''} />
-            </button>
-
-            {place.lat && place.lng && (
-              <a
-                href={`https://waze.com/ul?ll=${place.lat},${place.lng}&navigate=yes`}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => trackPlaceEvent(place.id, 'navigate')}
-                className="flex-1 p-3 bg-green-600 text-white rounded-2xl font-medium hover:bg-green-700 transition-colors flex items-center justify-center gap-2"
-              >
-                <Navigation size={18} />
-                ניווט
-              </a>
-            )}
-
-            <button
-              onClick={() => handleSharePlace(place)}
-              className="flex-1 p-3 bg-secondary text-foreground rounded-2xl font-medium hover:bg-accent transition-colors flex items-center justify-center gap-2"
-            >
-              <Share2 size={18} />
-              שתף
-            </button>
-          </motion.div>
-
           {/* Community Tips */}
           <motion.div
             initial={{ opacity: 0 }}
@@ -284,7 +257,7 @@ export default function PlaceDetailsSheet({ isOpen, onClose, place: placeProp, u
                     className="p-4 bg-background rounded-lg border-r-4 border-green-600 text-right"
                   >
                     <p className="text-sm text-foreground">{tip.content}</p>
-                    <p className="text-xs text-muted-foreground mt-2">עכשיו</p>
+                    <p className="text-xs text-muted-foreground mt-2">{formatTipDate(tip.created_at)}</p>
                   </motion.div>
                 ))}
               </div>
