@@ -75,10 +75,13 @@ export function RowsSkeleton() {
   );
 }
 
-/** Top of a topic list opened from a row: the way back, the title, and the other topics. */
+/**
+ * Top of a topic list opened from a row: the way back, the title, and the other topics.
+ * It sticks right under the site header; the offset is in rem because the header grows and shrinks with the text size setting.
+ */
 export function TopicHeader({ topic, onBack, onSwitch }) {
   return (
-    <div className="sticky top-[61px] z-20 border-b border-border bg-background/95 backdrop-blur">
+    <div className="sticky top-[3.75rem] z-20 border-b border-border bg-background">
       <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2">
         <button
           type="button"

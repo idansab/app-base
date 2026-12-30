@@ -253,7 +253,7 @@ export default function Discover() {
 
   if (videos === null) {
     return (
-      <div className="flex h-[calc(100dvh-125px-env(safe-area-inset-bottom))] min-h-[420px] items-center justify-center bg-black">
+      <div className="flex h-[calc(100dvh-7.5rem-5px-env(safe-area-inset-bottom))] min-h-[420px] items-center justify-center bg-black">
         <Loader2 className="animate-spin text-white" />
       </div>
     );
@@ -261,7 +261,7 @@ export default function Discover() {
 
   return (
     <div className="bg-black" dir="rtl">
-      <div onScroll={handleScroll} className="mx-auto h-[calc(100dvh-125px-env(safe-area-inset-bottom))] min-h-[420px] w-full max-w-[480px] snap-y snap-mandatory overflow-y-scroll overscroll-y-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div onScroll={handleScroll} className="mx-auto h-[calc(100dvh-7.5rem-5px-env(safe-area-inset-bottom))] min-h-[420px] w-full max-w-[480px] snap-y snap-mandatory overflow-y-scroll overscroll-y-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {videos.length === 0 && <p className="p-8 text-center text-white/80">עוד אין סרטונים כאן. תחזרו בקרוב.</p>}
         {videos.map((video) => renderSlide(video, false))}
         {loops && renderSlide(videos[0], true)}

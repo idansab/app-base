@@ -93,7 +93,7 @@ export default function Studio() {
       </div>
 
       {/* Tab Navigation */}
-      <div className="bg-card border-b border-border sticky top-[60px] z-19">
+      <div className="bg-card border-b border-border sticky top-[3.75rem] z-19">
         <div className="px-4 max-w-6xl mx-auto flex gap-4 justify-end">
           <button
             onClick={() => setActiveTab('quick')}

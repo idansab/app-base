@@ -609,7 +609,7 @@ export default function PlacesManager({
 
       {/* Bulk bar */}
       {selected.size > 0 && (
-        <div className="sticky top-[72px] z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-green-300 bg-green-50 dark:bg-green-950/60 dark:border-green-700 p-3">
+        <div className="sticky top-[4.5rem] z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-green-300 bg-green-50 dark:bg-green-950/60 dark:border-green-700 p-3">
           <span className="text-sm font-medium text-foreground ml-auto">{selected.size} נבחרו</span>
           <button disabled={busy} onClick={() => changeStatus([...selected], 'approved')} className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-green-600 text-white text-sm disabled:opacity-50">
             <Check size={14} /> אשר

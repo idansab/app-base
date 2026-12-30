@@ -8,7 +8,7 @@ import { toast } from 'sonner';
 import { dropExpired, mergeMessages } from '@/lib/chatMessages';
 
 // the screen between the header and the bottom navigation
-const HEIGHT = 'h-[calc(100dvh-125px-env(safe-area-inset-bottom))] min-h-[360px]';
+const HEIGHT = 'h-[calc(100dvh-7.5rem-5px-env(safe-area-inset-bottom))] min-h-[360px]';
 
 export default function CommunityChat() {
   const navigate = useNavigate();
