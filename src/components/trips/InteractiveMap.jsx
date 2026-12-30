@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { MapPin, ExternalLink } from 'lucide-react';
+import HoursNotice from '@/components/places/HoursNotice';
 
 const BreathingPulse = ({ children, delay = 0 }) => (
   <motion.div
@@ -237,6 +238,7 @@ export default function InteractiveMap({ places = [], onPlaceClick, isLoading = 
                         <span className="font-semibold text-foreground">{place.opening_hours}</span>
                       </motion.div>
                     )}
+                    <HoursNotice place={place} />
 
                     {place.phone && (
                       <motion.div

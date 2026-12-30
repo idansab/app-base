@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { BadgeCheck, ChevronDown, Clock } from 'lucide-react';
+import HoursNotice from '@/components/places/HoursNotice';
 import { getOpenStatus, israelNow, weeklyRows } from '@/lib/openingHours';
 
 const DOT = {
@@ -39,6 +40,8 @@ export function PlaceHours({ place, className = '' }) {
         </div>
         <Clock size={20} className="text-green-600 flex-shrink-0" />
       </div>
+
+      <HoursNotice place={place} className="mt-2" />
 
       {rows.length > 0 && (
         <>

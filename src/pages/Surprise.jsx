@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Loader2, Sparkles, RefreshCw, Heart, MapPin } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { haversineKm, formatDistance } from '@/lib/geo';
+import HoursNotice from '@/components/places/HoursNotice';
 import useUserLocation from '@/hooks/useUserLocation';
 import { supabase } from '@/api/base44Client';
 import { fetchAllRows } from '@/lib/fetchAllRows';
@@ -194,6 +195,7 @@ export default function Surprise() {
                 <div className="bg-background p-4 rounded-2xl col-span-2">
                   <p className="text-sm text-muted-foreground mb-1">שעות פתיחה</p>
                   <p className="font-semibold">{place.opening_hours}</p>
+                  <HoursNotice place={place} className="mt-1" />
                 </div>
               )}
 
