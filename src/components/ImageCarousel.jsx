@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { cardImage, galleryImage } from '@/lib/placeImages';
 import PhotoCredit from '@/components/PhotoCredit';
 
 export default function ImageCarousel({ images, title, credits, placeholder }) {
@@ -64,7 +65,7 @@ export default function ImageCarousel({ images, title, credits, placeholder }) {
               x: { type: 'spring', stiffness: 300, damping: 30 },
               opacity: { duration: 0.2 },
             }}
-            src={images[current]}
+            src={galleryImage(images[current])}
             alt={`${title} - תמונה ${current + 1}`}
             className="w-full h-full object-cover"
           />
@@ -130,7 +131,7 @@ export default function ImageCarousel({ images, title, credits, placeholder }) {
               whileHover={{ scale: 1.05 }}
             >
               <img
-                src={img}
+                src={cardImage(img)}
                 alt={`thumbnail ${i + 1}`}
                 className="w-full h-full object-cover"
               />

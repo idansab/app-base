@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Search, Map as MapIcon, X, SlidersHorizontal, LayoutGrid } from 'lucide-react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import { Search, Map as MapIcon, X, SlidersHorizontal, LayoutGrid, ChevronDown, ChevronUp } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import LocationPicker from '@/components/LocationPicker';
 import PlaceCard from '@/components/PlaceCard';
@@ -13,12 +13,13 @@ import { isOpenNow } from '@/lib/openingHours';
 import useUserLocation from '@/hooks/useUserLocation';
 import { useAuth } from '@/lib/AuthContext';
 import { supabase } from '@/api/base44Client';
-import { PAGE_SIZE, fetchAllRows } from '@/lib/fetchAllRows';
+import { fetchFullPlace, fetchPlaceList, lastPlaceList } from '@/lib/placeList';
 import { getCategory, normalizeCategory } from '@/lib/categories';
 import { AMENITIES, hasAllAmenities, parseFeatureParam } from '@/lib/amenities';
 import FilterSheet from '@/components/places/FilterSheet';
-import { PlaceRow } from '@/components/places/HomeBrowse';
-import { dailyMix, homeRows } from '@/lib/homeFeed';
+import { PlaceRow, RowsSkeleton, TopicHeader } from '@/components/places/HomeBrowse';
+import { HOME_TOPICS, dailyMix, homeRows } from '@/lib/homeFeed';
+import { landingMatches } from '@/lib/landings';
 
 const MAP_MAX_KM = 100;
 
@@ -37,9 +38,9 @@ export default function Home() {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [places, setPlaces] = useState([]);
+  const [places, setPlaces] = useState(lastPlaceList);
   const [favorites, setFavorites] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => lastPlaceList().length === 0);
   const [error, setError] = useState(null);
   const [searchQuery, setSearchQuery] = useState(searchParams.get('q') || '');
   const [selectedCategory, setSelectedCategory] = useState(searchParams.get('category') || 'all');
@@ -66,6 +67,46 @@ export default function Home() {
     return () => clearInterval(timer);
   }, []);
   const [selectedPlace, setSelectedPlace] = useState(null);
+  // the list carries only what cards need: show that at once and fill in the rest when it arrives
+  const openPlace = (place) => {
+    setSelectedPlace(place);
+    fetchFullPlace(place.id)
+      .then((full) => full && setSelectedPlace((current) => (current?.id === full.id ? full : current)))
+      .catch(console.error);
+  };
+
+  // A topic list ("כל המעיינות") is the home page with ?topic=springs, so the phone's back button closes it
+  const topic = HOME_TOPICS.find((t) => t.slug === searchParams.get('topic')) || null;
+  const topicSlug = topic?.slug ?? null;
+  const [showAll, setShowAll] = useState(() => searchParams.has('sort'));
+  const openedTopicHere = useRef(false);
+  const homeScroll = useRef(0);
+  const openTopic = (slug) => {
+    homeScroll.current = window.scrollY;
+    openedTopicHere.current = true;
+    setSearchParams((params) => { params.set('topic', slug); return params; });
+  };
+  const switchTopic = (slug) => {
+    setSearchParams((params) => { params.set('topic', slug); return params; }, { replace: true });
+    window.scrollTo(0, 0);
+  };
+  const closeTopic = () => {
+    if (openedTopicHere.current) navigate(-1);
+    else setSearchParams({}, { replace: true });
+  };
+  const wasInTopic = useRef(!!topicSlug);
+  useLayoutEffect(() => {
+    const inTopic = !!topicSlug;
+    if (wasInTopic.current === inTopic) return;
+    wasInTopic.current = inTopic;
+    // a search or filter made inside a topic does not follow the visitor out of it, nor the other way round
+    setSearchQuery('');
+    setSelectedCategory('all');
+    clearFilters();
+    setSortBy('distance');
+    if (!inTopic) openedTopicHere.current = false;
+    window.scrollTo({ top: inTopic ? 0 : homeScroll.current, behavior: 'instant' });
+  }, [topicSlug]);
   const { location: autoLocation, request: requestLocation } = useUserLocation({ auto: true });
 
   // Sorting by distance: ask the browser; without an answer the visitor picks a place by hand
@@ -83,13 +124,7 @@ export default function Home() {
   useEffect(() => {
     const loadPlaces = async () => {
       try {
-        setLoading(true);
-        const all = await fetchAllRows(() =>
-          supabase.from('places').select('*').eq('status', 'approved').order('id'),
-          PAGE_SIZE,
-          3
-        );
-        setPlaces(all);
+        setPlaces(await fetchPlaceList());
         setLoading(false); // the favorites below must not hold the list back
 
         // Load favorites
@@ -141,9 +176,10 @@ export default function Home() {
     if (kosherOnly) params.set('kosher', '1');
     if (features.length > 0) params.set('features', features.join(','));
     if (freeOnly) params.set('free', '1');
+    if (topicSlug) params.set('topic', topicSlug);
 
     setSearchParams(params, { replace: true });
-  }, [searchQuery, selectedCategory, maxDistance, sortBy, openNowOnly, kosherOnly, features, freeOnly, setSearchParams]);
+  }, [searchQuery, selectedCategory, maxDistance, sortBy, openNowOnly, kosherOnly, features, freeOnly, topicSlug, setSearchParams]);
 
   // Arrow keys move between the categories while one of them has the focus
   const handleCategoryKeys = (e) => {
@@ -219,6 +255,7 @@ export default function Home() {
   };
   const baseFiltered = places
     .filter(place => selectedCategory === 'all' || normalizeCategory(place.category) === selectedCategory)
+    .filter(place => !topic || landingMatches(topic, place))
     .filter(matchesSearchAndArea);
 
   // counts for the quick-filter chips reflect the other active filters
@@ -261,15 +298,16 @@ export default function Home() {
 
   const distanceOf = (p) => (userLocation ? haversineKm(userLocation.lat, userLocation.lng, p.lat, p.lng) : null);
   const matching = baseFiltered.filter(matchesExtraFilters);
-  let filteredPlaces;
-  if (sortBy === 'name') filteredPlaces = matching.sort((a, b) => a.name.localeCompare(b.name, 'he', { ignorePunctuation: true }));
-  else if (sortBy === 'rating') filteredPlaces = matching.sort((a, b) => (b.rating || 0) - (a.rating || 0));
-  else if (userLocation) filteredPlaces = matching.sort((a, b) => distanceOf(a) - distanceOf(b));
-  else filteredPlaces = dailyMix(matching, now.toDateString());
+  const suggested = userLocation ? [...matching].sort((a, b) => distanceOf(a) - distanceOf(b)) : dailyMix(matching, now.toDateString());
+  let filteredPlaces = suggested;
+  if (sortBy === 'name') filteredPlaces = [...matching].sort((a, b) => a.name.localeCompare(b.name, 'he', { ignorePunctuation: true }));
+  else if (sortBy === 'rating') filteredPlaces = [...matching].sort((a, b) => (b.rating || 0) - (a.rating || 0));
 
-  // topics and rows are for looking around; a search, category, filter or sort goes straight to the list
-  const browsing = !searchQuery && selectedCategory === 'all' && activeFilters.length === 0 && sortBy === 'distance';
-  const rows = browsing && !loading ? homeRows(filteredPlaces) : [];
+  // The home page itself shows rows, and the full list only on request. A topic, search, category or filter goes
+  // straight to the list, and so does an area with too few photos for rows.
+  const browsing = !topic && !searchQuery && selectedCategory === 'all' && activeFilters.length === 0;
+  const rows = browsing && !loading ? homeRows(suggested) : [];
+  const listVisible = !browsing || showAll || (!loading && rows.length === 0);
   const sortOptions = [
     { id: 'distance', label: 'קרובים', active: sortBy === 'distance' && !!userLocation, onClick: () => (userLocation ? setSortBy('distance') : handleNearMe()) },
     places.some(p => p.rating) && { id: 'rating', label: 'דירוג', active: sortBy === 'rating', onClick: () => setSortBy('rating') },
@@ -303,16 +341,18 @@ export default function Home() {
         </div>
       )}
 
+      {topic && <TopicHeader topic={topic} onBack={closeTopic} onSwitch={switchTopic} />}
+
       {/* Short hero, so the first places are already on the first phone screen */}
-      <div className="bg-gradient-to-b from-green-50 to-background pb-4 pt-6 dark:from-slate-900 md:pb-6 md:pt-10">
+      {!topic && <div className="bg-gradient-to-b from-green-50 to-background pb-4 pt-6 dark:from-slate-900 md:pb-6 md:pt-10">
         <div className="mx-auto max-w-6xl px-4 text-center">
           <h1 className="text-2xl font-bold text-foreground md:text-4xl">לאן יוצאים היום?</h1>
           <p className="mt-1 text-sm text-muted-foreground md:text-lg">מעיינות, עגלות קפה, תצפיות ובילויים, עם טיפים מהקהילה</p>
         </div>
-      </div>
+      </div>}
 
       {/* Search Bar */}
-      <div className="px-4 max-w-6xl mx-auto">
+      <div className={`px-4 max-w-6xl mx-auto ${topic ? 'py-4' : ''}`}>
         <div className="flex gap-3 items-center">
           <div className="min-w-0 flex-1 flex items-center gap-3 min-h-14 px-5 bg-card border border-border rounded-2xl shadow-sm transition-shadow focus-within:ring-0 focus-within:border-border">
             <Search size={20} className="text-primary flex-shrink-0" />
@@ -320,7 +360,7 @@ export default function Home() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="מה בא לך לעשות?"
+              placeholder={topic ? `חיפוש ב${topic.name}` : 'מה בא לך לעשות?'}
               className="home-search-input min-w-0 flex-1 outline-none focus:outline-none focus-visible:ring-0 text-right bg-transparent text-foreground placeholder:text-muted-foreground font-medium"
             />
           </div>
@@ -336,6 +376,7 @@ export default function Home() {
       </div>
 
       {/* Categories: an icon and a name, the chosen one is underlined */}
+      {!topic && <>
       <div className="mx-auto max-w-6xl overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <div role="group" aria-label="קטגוריות" onKeyDown={handleCategoryKeys} className="flex w-max gap-1 px-2 pt-4 md:w-full md:justify-between md:px-4">
           {CATEGORIES.map((cat) => {
@@ -359,18 +400,42 @@ export default function Home() {
         </div>
       </div>
       <div className="mb-4 border-t border-border" />
+      </>}
 
       {browsing && (
         <div className="space-y-8 pb-8 pt-2">
-          {rows.map((row) => (
-            <PlaceRow key={row.slug} row={row} distanceOf={distanceOf} onSelect={setSelectedPlace} />
+          {loading && <RowsSkeleton />}
+          {rows.map((row, i) => (
+            <PlaceRow key={row.slug} row={row} distanceOf={distanceOf} onSelect={openPlace} onShowAll={openTopic} eager={i === 0} />
           ))}
-          <h2 className="mx-auto max-w-6xl px-4 text-xl font-bold text-foreground">כל המקומות</h2>
+          {rows.length > 0 && (
+            <div className="mx-auto flex max-w-6xl flex-wrap gap-3 px-4">
+              <button
+                type="button"
+                onClick={() => setShowAll((v) => !v)}
+                aria-expanded={showAll}
+                className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl border border-border bg-card px-4 font-medium text-foreground transition-colors hover:bg-secondary"
+              >
+                {showAll ? 'הסתרת הרשימה המלאה' : `כל המקומות (${filteredPlaces.length.toLocaleString('he')})`}
+                {showAll ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
+              </button>
+              {!showAll && (
+                <button
+                  type="button"
+                  onClick={() => setFilterOpen(true)}
+                  className="flex min-h-12 items-center gap-2 rounded-2xl border border-border bg-card px-5 font-medium text-foreground transition-colors hover:bg-secondary"
+                >
+                  <SlidersHorizontal size={18} aria-hidden="true" />
+                  סינון
+                </button>
+              )}
+            </div>
+          )}
         </div>
       )}
 
       {/* Filters: one button, the options live in the sheet */}
-      <div className="px-4 max-w-6xl mx-auto pt-1 flex flex-wrap gap-2 items-center" role="group" aria-label="סינון">
+      {listVisible && <div className="px-4 max-w-6xl mx-auto pt-1 flex flex-wrap gap-2 items-center" role="group" aria-label="סינון">
         <button
           type="button"
           onClick={() => setFilterOpen(true)}
@@ -401,7 +466,7 @@ export default function Home() {
             לא כולל {unknownHoursCount} מקומות ללא שעות פתיחה מוגדרות
           </span>
         )}
-      </div>
+      </div>}
 
       {filterOpen && (
         <FilterSheet
@@ -412,10 +477,11 @@ export default function Home() {
         />
       )}
 
+      {listVisible && <>
       {/* Sort Controls */}
       <div className="px-4 max-w-6xl mx-auto py-3 flex gap-2 items-center justify-between">
         <span className="text-sm font-medium text-muted-foreground" role="status">
-          {loading ? 'טוען מקומות...' : `נמצאו ${filteredPlaces.length} מקומות`}
+          {loading ? 'טוען מקומות...' : `נמצאו ${filteredPlaces.length} מקומות${userLocation && maxDistance ? ` עד ${maxDistance} ק״מ ממך` : ''}`}
         </span>
 
         <div className="flex gap-1" role="group" aria-label="מיון">
@@ -460,7 +526,7 @@ export default function Home() {
         ) : (
           <VirtualPlaceGrid
             items={filteredPlaces}
-            layoutKey={`${browsing}-${rows.length}`}
+            layoutKey={`${browsing}-${rows.length}-${topicSlug}`}
             getKey={(place) => place.id}
             renderItem={(place) => {
               return (
@@ -469,13 +535,14 @@ export default function Home() {
                   distance={distanceOf(place)}
                   isFavorite={favorites.includes(place.id)}
                   onFavoriteToggle={() => handleFavoriteToggle(place.id)}
-                  onClick={() => setSelectedPlace(place)}
+                  onClick={() => openPlace(place)}
                 />
               );
             }}
           />
         )}
       </div>
+      </>}
 
       {mapOpen && (
         <PlacesMap
@@ -485,7 +552,7 @@ export default function Home() {
           selectedCategory={selectedCategory}
           categoryCounts={mapCategoryCounts}
           onCategoryChange={setSelectedCategory}
-          onSelect={setSelectedPlace}
+          onSelect={openPlace}
           onClose={() => setMapOpen(false)}
         />
       )}

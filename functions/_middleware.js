@@ -2,6 +2,7 @@
 // so title / description / canonical / robots / JSON-LD are rewritten here
 // instead of relying on client-side JS (which can conflict with the raw HTML).
 import { LANDINGS, MIN_LANDING_PLACES, getLanding, landingFilter, landingPath } from '../src/lib/landings.js';
+import { edgeCached } from '../src/lib/edgeCache.js';
 
 const SUPABASE_URL = 'https://gsbbtrknnkdihdlojwbd.supabase.co';
 const SITE_NAME = 'מה יש פה';
@@ -94,15 +95,28 @@ const landingLinks = (kind, except) =>
 const landingsNavHtml = (except) =>
   `<h2>לפי עיר ואזור</h2>${landingLinks('city', except)}<h2>לפי סוג מקום</h2>${landingLinks('category', except)}`;
 
-async function loadPlaceList(env, limit = 300) {
+const CRAWLER = /bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|gpt|claude|perplexity/i;
+
+// The list is only read by crawlers, so a person never waits for the database because of it.
+async function loadPlaceList({ request, env, waitUntil }, limit = 300) {
   const key = env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY;
   if (!key) return [];
   try {
-    const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/places?select=id,name,city&status=eq.approved&order=updated_at.desc&limit=${limit}`,
-      { headers: { apikey: key, Authorization: `Bearer ${key}` }, cf: { cacheTtl: 900, cacheEverything: true } }
-    );
-    return res.ok ? await res.json() : [];
+    const text = await edgeCached({
+      key: `${SITE_ORIGIN}/__cache/home-links-v1`,
+      freshMs: 15 * 60_000,
+      keepSeconds: 24 * 3600,
+      waitUntil,
+      maxWaitMs: CRAWLER.test(request.headers.get('user-agent') || '') ? undefined : 150,
+      load: async () => {
+        const res = await fetch(
+          `${SUPABASE_URL}/rest/v1/places?select=id,name,city&status=eq.approved&order=updated_at.desc&limit=${limit}`,
+          { headers: { apikey: key, Authorization: `Bearer ${key}` } }
+        );
+        return res.ok ? res.text() : null;
+      },
+    });
+    return text ? JSON.parse(text) : [];
   } catch {
     return [];
   }
@@ -236,7 +250,8 @@ export async function onRequest(context) {
   }
 }
 
-async function rewrite({ request, next, env }) {
+async function rewrite(context) {
+  const { request, next, env } = context;
   const response = await next();
   const url = new URL(request.url);
   const type = response.headers.get('content-type') || '';
@@ -254,7 +269,7 @@ async function rewrite({ request, next, env }) {
   let ogImage = meta?.image ? url.origin + meta.image : null;
   let rootHtml = null;
 
-  if (path === '/') rootHtml = homeFallback(meta, await loadPlaceList(env));
+  if (path === '/') rootHtml = homeFallback(meta, await loadPlaceList(context));
 
   const placeMatch = path.match(/^\/place\/([^/]+)$/);
   const landingMatch = path.match(/^\/(city|category)\/([^/]+)$/);
@@ -317,6 +332,12 @@ async function rewrite({ request, next, env }) {
       .on('meta[name="twitter:card"]', setContent('summary_large_image'));
   }
   if (rootHtml) rewriter = rewriter.on('div#root', { element: (e) => e.setInnerContent(rootHtml, { html: true }) });
+  // the home page starts fetching its places together with the scripts, not after them
+  if (path === '/') {
+    rewriter = rewriter.on('head', {
+      element: (e) => e.append('<link rel="preload" href="/api/places" as="fetch" crossorigin="anonymous">', { html: true }),
+    });
+  }
   if (noindex || ldJson) {
     rewriter = rewriter.on('head', {
       element: (e) => {

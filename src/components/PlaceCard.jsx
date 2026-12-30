@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Heart, MapPin, Star } from 'lucide-react';
 import { formatDistance } from '@/lib/geo';
 import { OpenBadge, KosherBadge } from '@/components/places/PlaceBadges';
+import { cardImage, getPlaceImages } from '@/lib/placeImages';
 import { placeholderFor } from '@/lib/placeholders';
 import PlaceAmenities from '@/components/places/PlaceAmenities';
 
@@ -30,6 +31,9 @@ export default function PlaceCard({
   onClick,
 }) {
   const [imageFailed, setImageFailed] = useState(false);
+  const [lightFailed, setLightFailed] = useState(false);
+  const photo = getPlaceImages(place)[0];
+  const picture = photo || placeholderFor(place);
   const categoryLabel = CATEGORY_MAP[place.category] || place.category;
 
   return (
@@ -39,17 +43,17 @@ export default function PlaceCard({
     >
       {/* Image */}
       <div className="relative h-48 bg-gradient-to-br from-muted to-muted overflow-hidden">
-        {!imageFailed && (place.images?.[0] || place.image_url || placeholderFor(place)) && (
+        {!imageFailed && picture && (
           <img
-            src={place.images?.[0] || place.image_url || placeholderFor(place)}
+            src={lightFailed ? picture : cardImage(picture)}
             alt={place.name}
             loading="lazy"
-            onError={() => setImageFailed(true)}
+            onError={() => (lightFailed || cardImage(picture) === picture ? setImageFailed(true) : setLightFailed(true))}
             className="w-full h-full object-cover"
           />
         )}
 
-        {!(place.images?.[0] || place.image_url) && !imageFailed && (
+        {!photo && !imageFailed && (
           <span className="absolute bottom-2 left-2 rounded-full bg-black/60 px-2.5 py-1 text-xs font-medium text-white">
             להמחשה בלבד
           </span>

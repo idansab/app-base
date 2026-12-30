@@ -223,6 +223,22 @@ export default function Settings() {
           </motion.button>
         )}
 
+        {/* Everyone else: how to add or claim a business */}
+        {!(isAuthenticated && hasApproved) && (
+          <button
+            type="button"
+            onClick={() => navigate('/for-business')}
+            className="flex w-full items-center gap-3 rounded-2xl border border-border bg-card p-5 text-right transition-colors hover:bg-secondary/60"
+          >
+            <Store size={22} className="shrink-0 text-primary" aria-hidden="true" />
+            <span className="flex-1">
+              <span className="block font-bold text-foreground">בעל עסק?</span>
+              <span className="block text-sm text-muted-foreground">הוספה או ניהול של העסק שלך באתר</span>
+            </span>
+            <ChevronLeft size={20} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+          </button>
+        )}
+
         {/* About */}
         <motion.div
           initial={{ opacity: 0, y: 12 }}

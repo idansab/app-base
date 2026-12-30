@@ -11,10 +11,35 @@ export function validateImageFile(file) {
   return null;
 }
 
+const MAX_SIDE = 1600;
+const LIGHT_ENOUGH = 400 * 1024;
+
+/** Phone photos weigh several MB: shrink them in the browser. The original is kept if that fails or does not help. */
+export async function shrinkImage(file) {
+  if (file.type === 'image/gif' || file.size <= LIGHT_ENOUGH || typeof createImageBitmap !== 'function') return file;
+  try {
+    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff'; // a transparent picture gets a white background, not a black one
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82));
+    return blob && blob.size < file.size ? new File([blob], 'photo.jpg', { type: 'image/jpeg' }) : file;
+  } catch {
+    return file;
+  }
+}
+
 /** Uploads to the public place-images bucket and returns the public URL. Throws on failure. */
-export async function uploadPlaceImage(file) {
-  const problem = validateImageFile(file);
+export async function uploadPlaceImage(original) {
+  const problem = validateImageFile(original);
   if (problem) throw new Error(problem);
+  const file = await shrinkImage(original);
 
   // Uploads go to the signed-in user's own folder (enforced by the storage policy as well)
   const { data: { session } } = await supabase.auth.getSession();

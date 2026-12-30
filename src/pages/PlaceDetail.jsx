@@ -11,7 +11,7 @@ import { placeholderFor } from '@/lib/placeholders';
 import PlaceLinks from '@/components/places/PlaceLinks';
 import { PlaceHours, PlaceKosher } from '@/components/places/PlaceHours';
 import { OpenBadge, KosherBadge } from '@/components/places/PlaceBadges';
-import { getPlaceImages } from '@/lib/placeImages';
+import { galleryImage, getPlaceImages } from '@/lib/placeImages';
 import { trackPlaceEvent } from '@/lib/trackPlace';
 import { getCategory } from '@/lib/categories';
 import { fetchPlaceTips, formatTipDate } from '@/lib/placeTips';
@@ -185,7 +185,7 @@ export default function PlaceDetail() {
         <div className="overflow-hidden md:sticky md:top-24 md:rounded-3xl">
           <div className="relative h-[34dvh] min-h-56 max-h-80 bg-muted md:h-[440px] md:max-h-none">
             <img
-              src={images[0] || illustration}
+              src={galleryImage(images[0]) || illustration}
               alt={images[0] ? place.name : ''}
               className="h-full w-full object-cover"
             />

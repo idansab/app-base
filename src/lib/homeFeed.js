@@ -4,6 +4,7 @@ import { getPlaceImages } from './placeImages.js';
 
 // Only topics where many places have a real photo: a row of identical illustrations helps nobody.
 const ROW_SLUGS = ['springs', 'viewpoints', 'beaches', 'historic-sites'];
+export const HOME_TOPICS = ROW_SLUGS.map((slug) => getLanding('category', slug));
 export const ROW_SIZE = 10;
 export const MIN_ROW_SIZE = 4;
 
@@ -25,10 +26,9 @@ export function dailyMix(places, day) {
 
 /** `ordered` is already sorted (by distance or by dailyMix); rows keep that order. */
 export function homeRows(ordered) {
-  return ROW_SLUGS.map((slug) => {
-    const landing = getLanding('category', slug);
+  return HOME_TOPICS.map((landing) => {
     return {
-      slug,
+      slug: landing.slug,
       title: landing.name,
       places: ordered.filter((p) => getPlaceImages(p).length > 0 && landingMatches(landing, p)).slice(0, ROW_SIZE),
     };
