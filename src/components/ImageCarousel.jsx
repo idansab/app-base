@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { commonsFilePage, licenseUrl } from '@/lib/commonsImages';
+import PhotoCredit from '@/components/PhotoCredit';
 
 export default function ImageCarousel({ images, title, credits, placeholder }) {
   const [current, setCurrent] = useState(0);
@@ -42,10 +42,6 @@ export default function ImageCarousel({ images, title, credits, placeholder }) {
       opacity: 0,
     }),
   };
-
-  const credit = credits?.[images[current]];
-  const fileUrl = credit ? commonsFilePage(images[current]) : null;
-  const licUrl = credit ? licenseUrl(credit.license) : null;
 
   const paginate = (newDirection) => {
     setDirection(newDirection);
@@ -114,20 +110,7 @@ export default function ImageCarousel({ images, title, credits, placeholder }) {
         )}
       </div>
 
-      {credit?.source === 'user' && (
-        <p className="px-3 py-1.5 text-[11px] text-muted-foreground bg-muted/50 text-right" dir="rtl">
-          צולם ע״י {credit.author}
-        </p>
-      )}
-      {credit && credit.source !== 'user' && (
-        <p className="px-3 py-1.5 text-[11px] text-muted-foreground bg-muted/50" dir="ltr">
-          Photo:{' '}
-          {fileUrl ? <a href={fileUrl} target="_blank" rel="noopener noreferrer" className="underline">{credit.author}</a> : credit.author}
-          {' · '}
-          {licUrl ? <a href={licUrl} target="_blank" rel="noopener noreferrer" className="underline">{credit.license}</a> : credit.license}
-          {' · Wikimedia Commons'}
-        </p>
-      )}
+      <PhotoCredit url={images[current]} credit={credits?.[images[current]]} />
 
       {/* Thumbnail Strip */}
       {images.length > 1 && (

@@ -6,6 +6,7 @@ import { haversineKm, formatDistance } from '@/lib/geo';
 import useUserLocation from '@/hooks/useUserLocation';
 import { supabase } from '@/api/base44Client';
 import ImageCarousel from '@/components/ImageCarousel';
+import PhotoCredit from '@/components/PhotoCredit';
 import { placeholderFor } from '@/lib/placeholders';
 import PlaceLinks from '@/components/places/PlaceLinks';
 import { PlaceHours, PlaceKosher } from '@/components/places/PlaceHours';
@@ -323,6 +324,8 @@ export default function PlaceDetail() {
           )}
         </motion.div>
       </motion.div>
+
+      <PhotoCredit url={getPlaceImages(place)[0]} credit={place.image_credits?.[getPlaceImages(place)[0]]} />
 
       {/* CONTENT SECTION */}
       <div className="px-4 md:px-8 py-12 max-w-6xl mx-auto">
