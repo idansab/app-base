@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ArrowDown, ArrowUp, Check, EyeOff, Inbox, Loader2, Pencil, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, EyeOff, Inbox, Loader2, Pencil, Trash2, Upload, X } from 'lucide-react';
 import { supabase } from '@/api/base44Client';
+import VideoEditorDialog from '@/components/admin/VideoEditorDialog';
 import { byFeedOrder, deleteVideo, loadAll } from '@/lib/discoverApi';
-import { VIDEO_SPEC, validateVideoText } from '@/lib/videoSpec';
 
 const STATUS = {
   pending: ['ממתין לאישור', 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200'],
@@ -12,50 +12,13 @@ const STATUS = {
 };
 const FILTERS = [['all', 'הכול'], ['pending', 'ממתינים'], ['approved', 'מוצגים'], ['hidden', 'מוסתרים'], ['rejected', 'נדחו']];
 
-function EditForm({ video, onSave, onCancel, busy }) {
-  const [title, setTitle] = useState(video.title);
-  const [description, setDescription] = useState(video.description || '');
-  const errors = validateVideoText({ title, description });
-  const invalid = Object.keys(errors).length > 0;
-  return (
-    <div className="space-y-2">
-      <input
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        maxLength={VIDEO_SPEC.maxTitle}
-        aria-label="כותרת"
-        className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-right"
-      />
-      <textarea
-        value={description}
-        onChange={(e) => setDescription(e.target.value)}
-        rows={3}
-        maxLength={200}
-        aria-label="תיאור"
-        className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-right"
-      />
-      {invalid && <p className="text-xs text-red-600">{Object.values(errors)[0]}</p>}
-      <div className="flex justify-end gap-2">
-        <button onClick={onCancel} className="rounded-xl border border-border px-3 py-1.5 text-sm">ביטול</button>
-        <button
-          disabled={invalid || busy}
-          onClick={() => onSave({ title: title.trim(), description: description.trim() || null })}
-          className="rounded-xl bg-green-600 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
-        >
-          שמור
-        </button>
-      </div>
-    </div>
-  );
-}
-
-/** Admin: every Discover video. Approve owner uploads, edit texts, reorder, hide, delete. */
+/** Admin: every Discover video. Upload, edit, reorder, hide, delete, and approve owner uploads. */
 export default function DiscoverVideosManager({ onError, onSuccess }) {
   const [videos, setVideos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all');
   const [busyId, setBusyId] = useState(null);
-  const [editingId, setEditingId] = useState(null);
+  const [editor, setEditor] = useState(null); // { video } while the dialog is open, { video: null } for a new one
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -81,7 +44,6 @@ export default function DiscoverVideosManager({ onError, onSuccess }) {
     setBusyId(null);
     if (error) return onError?.('העדכון נכשל');
     setVideos((list) => list.map((v) => (v.id === video.id ? { ...v, ...withReview } : v)));
-    setEditingId(null);
     return onSuccess?.(okMessage);
   };
 
@@ -125,9 +87,18 @@ export default function DiscoverVideosManager({ onError, onSuccess }) {
     return setVideos((list) => list.map((v) => (orderById.has(v.id) ? { ...v, sort_order: orderById.get(v.id) } : v)).sort(byFeedOrder));
   };
 
+  const saved = (row) => {
+    const isNew = !editor.video;
+    setVideos((list) => (isNew ? [...list, row] : list.map((v) => (v.id === row.id ? row : v))).sort(byFeedOrder));
+    setEditor(null);
+    onSuccess?.(!isNew ? 'הסרטון עודכן' : row.status === 'approved' ? 'הסרטון עלה ומוצג ראשון ב"גלה"' : 'הסרטון עלה ונשמר מוסתר');
+  };
+
   const visible = videos.filter((v) => filter === 'all' || v.status === filter);
   const pendingCount = videos.filter((v) => v.status === 'pending').length;
   const liveIds = videos.filter((v) => v.status === 'approved').map((v) => v.id);
+
+  const firstOrder = Math.min(10, ...videos.map((v) => v.sort_order)) - 10; // before everything else
 
   return (
     <div className="space-y-4">
@@ -136,6 +107,9 @@ export default function DiscoverVideosManager({ onError, onSuccess }) {
         <p className="text-sm text-muted-foreground">
           הסרטונים שמופיעים בלשונית "גלה". סרטונים שבעלי עסקים מעלים ממתינים כאן לאישור ולא מופיעים עד שתאשר.
         </p>
+        <button onClick={() => setEditor({ video: null })} className="mt-3 inline-flex items-center gap-2 rounded-2xl bg-green-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-green-700">
+          <Upload size={16} /> העלאת סרטון חדש
+        </button>
       </div>
 
       <div className="flex flex-wrap justify-end gap-2">
@@ -175,15 +149,9 @@ export default function DiscoverVideosManager({ onError, onSuccess }) {
                     </span>
                   </div>
 
-                  {editingId === video.id ? (
-                    <EditForm video={video} busy={busy} onCancel={() => setEditingId(null)} onSave={(fields) => patch(video, fields, 'הסרטון עודכן')} />
-                  ) : (
-                    <>
-                      <h2 className="font-bold text-foreground">{video.title}</h2>
-                      {video.description && <p className="text-sm text-muted-foreground">{video.description}</p>}
-                      {video.review_note && video.status === 'rejected' && <p className="text-xs text-red-700 dark:text-red-300">סיבה: {video.review_note}</p>}
-                    </>
-                  )}
+                  <h2 className="font-bold text-foreground">{video.title}</h2>
+                  {video.description && <p className="text-sm text-muted-foreground">{video.description}</p>}
+                  {video.review_note && video.status === 'rejected' && <p className="text-xs text-red-700 dark:text-red-300">סיבה: {video.review_note}</p>}
 
                   <div className="flex flex-wrap justify-end gap-1.5">
                     {video.status !== 'approved' && (
@@ -201,7 +169,7 @@ export default function DiscoverVideosManager({ onError, onSuccess }) {
                         <EyeOff size={14} /> הסתר
                       </button>
                     )}
-                    <button disabled={busy} onClick={() => setEditingId(video.id)} className="flex items-center gap-1 rounded-xl border border-border px-2.5 py-1.5 text-xs font-medium disabled:opacity-50">
+                    <button disabled={busy} onClick={() => setEditor({ video })} className="flex items-center gap-1 rounded-xl border border-border px-2.5 py-1.5 text-xs font-medium disabled:opacity-50">
                       <Pencil size={14} /> ערוך
                     </button>
                     {liveIndex >= 0 && (
@@ -226,6 +194,8 @@ export default function DiscoverVideosManager({ onError, onSuccess }) {
           })}
         </ul>
       )}
+
+      {editor && <VideoEditorDialog video={editor.video} firstOrder={firstOrder} onClose={() => setEditor(null)} onSaved={saved} />}
     </div>
   );
 }

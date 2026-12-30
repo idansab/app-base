@@ -68,8 +68,7 @@ export async function loadAll() {
 export async function deleteVideo(video) {
   const { error } = await supabase.from('discover_videos').delete().eq('id', video.id);
   if (error) throw error;
-  const paths = [video.storage_path, video.poster_path].filter(Boolean);
-  if (paths.length > 0) await supabase.storage.from(BUCKET).remove(paths); // best effort: the row is already gone
+  await removeFiles([video.storage_path, video.poster_path]);
 }
 
 /** Reads duration / size from the file and grabs a poster frame (JPEG blob). */
@@ -106,45 +105,121 @@ export function inspectVideo(file) {
   });
 }
 
-/** Full owner flow: validate, upload video + poster, create a pending row. Throws a Hebrew message on failure. */
-export async function submitOwnerVideo({ file, placeId, title, description, inspected }) {
-  const fileProblem = validateVideoFile(file);
-  if (fileProblem) throw new Error(fileProblem);
-  const metaCheck = checkVideoMeta(inspected.meta);
-  if (metaCheck.error) throw new Error(metaCheck.error);
+/** Turns any image the browser can open into a JPEG cover (the bucket accepts only JPEG images). */
+export async function imageToJpeg(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = reject;
+      img.src = url;
+    });
+    const scale = Math.min(1, 1080 / img.naturalWidth);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(img.naturalWidth * scale);
+    canvas.height = Math.round(img.naturalHeight * scale);
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+    if (!blob) throw new Error('empty image');
+    return blob;
+  } catch {
+    throw new Error('לא הצלחנו לקרוא את התמונה. נסה קובץ JPG או PNG');
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+const publicUrl = (path) => supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+const newBase = (folder) => `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+
+function assertValid({ upload, title, description }) {
+  if (upload) {
+    const fileProblem = validateVideoFile(upload.file);
+    if (fileProblem) throw new Error(fileProblem);
+    const metaCheck = checkVideoMeta(upload.inspected.meta);
+    if (metaCheck.error) throw new Error(metaCheck.error);
+  }
   const textErrors = validateVideoText({ title, description });
   if (Object.keys(textErrors).length > 0) throw new Error(Object.values(textErrors)[0]);
+}
 
-  const { data: { session } } = await supabase.auth.getSession();
-  const uid = session?.user?.id;
-  if (!uid) throw new Error('צריך להתחבר כדי להעלות סרטון');
-
-  const base = `owners/${uid}/${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+/** Uploads a video and its poster; returns the matching table fields. */
+async function uploadVideoFiles(folder, { file, inspected }, poster = inspected.poster) {
+  const base = newBase(folder);
   const videoPath = `${base}.${VIDEO_EXT[file.type]}`;
   const { error: upErr } = await supabase.storage.from(BUCKET).upload(videoPath, file, { contentType: file.type });
   if (upErr) throw new Error('ההעלאה נכשלה. בדוק את החיבור ונסה שוב');
 
   let posterPath = null;
-  if (inspected.poster) {
+  if (poster) {
     posterPath = `${base}.jpg`;
-    const { error: posterErr } = await supabase.storage.from(BUCKET).upload(posterPath, inspected.poster, { contentType: 'image/jpeg' });
+    const { error: posterErr } = await supabase.storage.from(BUCKET).upload(posterPath, poster, { contentType: 'image/jpeg' });
     if (posterErr) posterPath = null; // the video still works without a poster
   }
-
-  const publicUrl = (path) => supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
-  const { error } = await supabase.from('discover_videos').insert({
-    place_id: placeId,
-    owner_id: uid,
-    title: title.trim(),
-    description: description.trim() || null,
+  return {
     video_url: publicUrl(videoPath),
     poster_url: posterPath ? publicUrl(posterPath) : null,
     storage_path: videoPath,
     poster_path: posterPath,
     duration_seconds: Math.round(inspected.meta.duration * 10) / 10,
+  };
+}
+
+const removeFiles = async (paths) => {
+  const existing = paths.filter(Boolean);
+  if (existing.length > 0) await supabase.storage.from(BUCKET).remove(existing); // best effort
+};
+
+/**
+ * Admin: creates a site video (no `video`) or updates an existing one, and returns the saved row.
+ * `upload` ({ file, inspected }) replaces the video file, `poster` (JPEG blob) replaces only the cover.
+ * Replaced files are deleted only after the row points at the new ones.
+ */
+export async function saveAdminVideo({ video, title, description, placeId, upload, poster, status, sortOrder }) {
+  assertValid({ upload, title, description });
+  if (!video && !upload) throw new Error('לא נבחר קובץ');
+
+  let files = {};
+  if (upload) {
+    files = await uploadVideoFiles('site', upload, poster || upload.inspected.poster);
+  } else if (poster) {
+    const path = `${newBase('site')}.jpg`;
+    const { error } = await supabase.storage.from(BUCKET).upload(path, poster, { contentType: 'image/jpeg' });
+    if (error) throw new Error('העלאת תמונת השער נכשלה. נסה שוב');
+    files = { poster_url: publicUrl(path), poster_path: path };
+  }
+
+  const fields = { title: title.trim(), description: description.trim() || null, place_id: placeId, ...files };
+  const table = supabase.from('discover_videos');
+  const query = video ? table.update(fields).eq('id', video.id) : table.insert({ ...fields, status, sort_order: sortOrder });
+  const { data, error } = await query.select(COLUMNS).single();
+  if (error) {
+    await removeFiles([files.storage_path, files.poster_path]);
+    throw new Error('שמירת הסרטון נכשלה');
+  }
+  if (video) await removeFiles([files.storage_path && video.storage_path, 'poster_path' in files && video.poster_path]);
+  return data;
+}
+
+/** Full owner flow: validate, upload video + poster, create a pending row. Throws a Hebrew message on failure. */
+export async function submitOwnerVideo({ file, placeId, title, description, inspected }) {
+  assertValid({ upload: { file, inspected }, title, description });
+
+  const { data: { session } } = await supabase.auth.getSession();
+  const uid = session?.user?.id;
+  if (!uid) throw new Error('צריך להתחבר כדי להעלות סרטון');
+
+  const files = await uploadVideoFiles(`owners/${uid}`, { file, inspected });
+  const { error } = await supabase.from('discover_videos').insert({
+    place_id: placeId,
+    owner_id: uid,
+    title: title.trim(),
+    description: description.trim() || null,
+    ...files,
   });
   if (error) {
-    await supabase.storage.from(BUCKET).remove([videoPath, posterPath].filter(Boolean));
+    await removeFiles([files.storage_path, files.poster_path]);
     throw new Error(error.message?.includes('too many') ? 'לעסק כבר יש 3 סרטונים. מחק אחד כדי להעלות חדש' : 'שמירת הסרטון נכשלה');
   }
 }

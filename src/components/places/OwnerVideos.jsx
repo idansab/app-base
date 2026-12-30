@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Film, Loader2, Trash2, Upload, X } from 'lucide-react';
+import VideoFilePicker from '@/components/discover/VideoFilePicker';
 import { useAuth } from '@/lib/AuthContext';
-import { deleteVideo, inspectVideo, loadAll, submitOwnerVideo } from '@/lib/discoverApi';
-import { VIDEO_SPEC, checkVideoMeta, formatBytes, validateVideoFile, validateVideoText } from '@/lib/videoSpec';
+import { deleteVideo, loadAll, submitOwnerVideo } from '@/lib/discoverApi';
+import { VIDEO_SPEC, formatBytes, validateVideoText } from '@/lib/videoSpec';
 
 const STATUS = {
   pending: ['ממתין לאישור', 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200'],
@@ -39,40 +40,22 @@ function SpecBox() {
 }
 
 function UploadDialog({ places, onClose, onUploaded }) {
-  const fileInput = useRef(null);
   const [placeId, setPlaceId] = useState(places[0]?.id || '');
-  const [file, setFile] = useState(null);
-  const [inspected, setInspected] = useState(null);
-  const [check, setCheck] = useState(null);
+  const [upload, setUpload] = useState(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [rights, setRights] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const pick = async (e) => {
-    const picked = e.target.files?.[0];
-    setError('');
-    setCheck(null);
-    setInspected(null);
-    setFile(null);
-    if (!picked) return;
-    const problem = validateVideoFile(picked);
-    if (problem) return setError(problem);
-    setFile(picked);
-    const info = await inspectVideo(picked);
-    setInspected(info);
-    return setCheck(checkVideoMeta(info.meta));
-  };
-
   const textErrors = validateVideoText({ title, description });
-  const ready = file && inspected && check && !check.error && rights && placeId && Object.keys(textErrors).length === 0;
+  const ready = upload && rights && placeId && Object.keys(textErrors).length === 0;
 
   const submit = async () => {
     setBusy(true);
     setError('');
     try {
-      await submitOwnerVideo({ file, placeId, title, description, inspected });
+      await submitOwnerVideo({ ...upload, placeId, title, description });
       onUploaded();
       onClose();
     } catch (e) {
@@ -101,20 +84,7 @@ function UploadDialog({ places, onClose, onUploaded }) {
           </label>
         )}
 
-        <div>
-          <input ref={fileInput} type="file" accept="video/mp4,video/webm,video/quicktime" onChange={pick} className="hidden" />
-          <button onClick={() => fileInput.current?.click()} className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border px-4 py-5 text-sm font-medium text-foreground hover:bg-secondary">
-            <Upload size={18} /> {file ? `${file.name} (${formatBytes(file.size)})` : 'בחר קובץ וידאו'}
-          </button>
-          {file && !check && <p className="mt-2 flex items-center justify-center gap-2 text-xs text-muted-foreground"><Loader2 size={14} className="animate-spin" /> בודק את הסרטון…</p>}
-          {check?.error && <p className="mt-2 text-sm text-red-600">{check.error}</p>}
-          {check && !check.error && (
-            <ul className="mt-2 space-y-0.5 text-xs">
-              <li className="text-green-700 dark:text-green-300">הסרטון תקין: {Math.round(inspected.meta.duration)} שניות, {inspected.meta.width}×{inspected.meta.height}</li>
-              {check.warnings.map((w) => <li key={w} className="text-amber-700 dark:text-amber-300">שימו לב: {w}</li>)}
-            </ul>
-          )}
-        </div>
+        <VideoFilePicker onChange={setUpload} />
 
         <label className="block text-sm">
           <span className="mb-1 flex justify-between font-medium text-foreground"><span className="text-xs text-muted-foreground">{title.length}/{VIDEO_SPEC.maxTitle}</span>כותרת</span>
