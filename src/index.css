@@ -191,10 +191,10 @@
   transition: --fade-left 0.3s ease, --fade-right 0.3s ease;
 }
 .scroll-fade[data-more-left="true"] {
-  --fade-left: 56px;
+  --fade-left: 32px;
 }
 .scroll-fade[data-more-right="true"] {
-  --fade-right: 56px;
+  --fade-right: 32px;
 }
 @media (prefers-reduced-motion: reduce) {
   .scroll-fade {
