@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ImagePlus, Loader2, MapPin, X } from 'lucide-react';
+import { PopupBackdrop, PopupPanel } from '@/components/common/Popup';
 import { supabase } from '@/api/base44Client';
 import VideoFilePicker from '@/components/discover/VideoFilePicker';
 import { imageToJpeg, saveAdminVideo } from '@/lib/discoverApi';
@@ -113,8 +114,8 @@ export default function VideoEditorDialog({ video, firstOrder, onClose, onSaved 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center" role="dialog" aria-modal="true" aria-label={video ? 'עריכת סרטון' : 'העלאת סרטון'}>
-      <form onSubmit={submit} className="max-h-[92dvh] w-full max-w-lg space-y-4 overflow-y-auto rounded-t-3xl bg-card p-5 text-right text-sm text-foreground sm:rounded-3xl">
+    <PopupBackdrop className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center" role="dialog" aria-modal="true" aria-label={video ? 'עריכת סרטון' : 'העלאת סרטון'}>
+      <PopupPanel as="form" onSubmit={submit} className="max-h-[92dvh] w-full max-w-lg space-y-4 overflow-y-auto rounded-t-3xl bg-card p-5 text-right text-sm text-foreground sm:rounded-3xl">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold">{video ? 'עריכת סרטון' : 'סרטון חדש ל"גלה"'}</h2>
           <button type="button" disabled={busy} onClick={onClose} aria-label="סגור" className="rounded-full p-1.5 hover:bg-secondary disabled:opacity-50"><X size={20} /></button>
@@ -166,7 +167,7 @@ export default function VideoEditorDialog({ video, firstOrder, onClose, onSaved 
           {busy && <Loader2 size={18} className="animate-spin" />}
           {busy ? 'שומר… אל תסגור את הדף' : video ? 'שמור שינויים' : hidden ? 'העלה ושמור מוסתר' : 'העלה והצג באתר'}
         </button>
-      </form>
-    </div>
+      </PopupPanel>
+    </PopupBackdrop>
   );
 }

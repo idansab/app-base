@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Heart, Loader2, Navigation, Phone, Share2, Eye, X } from 'lucide-react';
+import { PopupBackdrop, PopupPanel } from '@/components/common/Popup';
 import { supabase } from '@/api/base44Client';
 import { compareLabel, compareToPrevious } from '@/lib/statsFormat';
 
@@ -78,8 +79,8 @@ export default function PlaceStats({ place, onClose }) {
   const empty = stats && Object.values(stats.totals).every((n) => n === 0) && Object.values(stats.previous).every((n) => n === 0);
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/50 sm:p-4" role="dialog" aria-modal="true" aria-label="סטטיסטיקות">
-      <div className="w-full max-w-xl bg-card text-foreground sm:rounded-3xl rounded-t-3xl max-h-[92dvh] overflow-y-auto" dir="rtl">
+    <PopupBackdrop className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/50 sm:p-4" role="dialog" aria-modal="true" aria-label="סטטיסטיקות">
+      <PopupPanel className="w-full max-w-xl bg-card text-foreground sm:rounded-3xl rounded-t-3xl max-h-[92dvh] overflow-y-auto" dir="rtl">
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
           <button type="button" onClick={onClose} className="p-2 rounded-full hover:bg-secondary" aria-label="סגור">
             <X size={20} />
@@ -142,7 +143,7 @@ export default function PlaceStats({ place, onClose }) {
             </>
           )}
         </div>
-      </div>
-    </div>
+      </PopupPanel>
+    </PopupBackdrop>
   );
 }

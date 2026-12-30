@@ -173,6 +173,35 @@
   }
 }
 
+/* A sideways-scrolling row fades out on the side where more of it is hidden (ScrollStrip.jsx).
+   The widths are registered as lengths so that the fade itself appears and disappears softly. */
+@property --fade-left {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-right {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+.scroll-fade {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade-left), #000 calc(100% - var(--fade-right)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade-left), #000 calc(100% - var(--fade-right)), transparent);
+  transition: --fade-left 0.3s ease, --fade-right 0.3s ease;
+}
+.scroll-fade[data-more-left="true"] {
+  --fade-left: 56px;
+}
+.scroll-fade[data-more-right="true"] {
+  --fade-right: 56px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .scroll-fade {
+    transition: none;
+  }
+}
+
 /* Accessibility Styles */
 html[data-high-contrast="true"] {
   --background: 0 0% 100%;

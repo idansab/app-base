@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
+import { PopupBackdrop, PopupPanel } from '@/components/common/Popup';
 import ToggleKnob from '@/components/common/ToggleKnob';
 import useBodyScrollLock from '@/hooks/useBodyScrollLock';
 
@@ -19,14 +20,14 @@ export default function FilterSheet({ filters, resultCount, onClear, onClose }) 
   const anyActive = filters.some((f) => f.active);
 
   return (
-    <div
+    <PopupBackdrop
       className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/50 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="סינון"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div dir="rtl" className="w-full max-w-md max-h-[85dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-card text-foreground shadow-xl">
+      <PopupPanel dir="rtl" className="w-full max-w-md max-h-[85dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-card text-foreground shadow-xl">
         <div className="flex items-center justify-between px-5 py-4">
           <button type="button" onClick={onClose} className="p-2 -m-2 rounded-full hover:bg-secondary" aria-label="סגור">
             <X size={20} />
@@ -87,7 +88,7 @@ export default function FilterSheet({ filters, resultCount, onClear, onClose }) 
             הצג {resultCount} מקומות
           </button>
         </div>
-      </div>
-    </div>
+      </PopupPanel>
+    </PopupBackdrop>
   );
 }

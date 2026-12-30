@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import FeedbackDialog from '@/components/FeedbackDialog';
-import { motion } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { Heart, Github } from 'lucide-react';
 import { LANDINGS, landingPath } from '@/lib/landings';
@@ -168,7 +168,9 @@ export default function Footer() {
           </div>
         </motion.div>
       </div>
-      {reportOpen && <FeedbackDialog initialKind="report" onClose={() => setReportOpen(false)} />}
+      <AnimatePresence>
+        {reportOpen && <FeedbackDialog initialKind="report" onClose={() => setReportOpen(false)} />}
+      </AnimatePresence>
     </footer>
   );
 }

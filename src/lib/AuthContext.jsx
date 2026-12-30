@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
 import { supabase } from '@/api/base44Client';
 import { normalizeDisplayName } from '@/lib/displayName';
 import DisplayNameDialog from '@/components/auth/DisplayNameDialog';
@@ -226,9 +227,11 @@ export function AuthProvider({ children }) {
   return (
     <AuthContext.Provider value={value}>
       {children}
-      {nameDialog && user && (
-        <DisplayNameDialog reason={nameDialog.reason} onSave={setDisplayName} onClose={closeNameDialog} />
-      )}
+      <AnimatePresence>
+        {nameDialog && user && (
+          <DisplayNameDialog reason={nameDialog.reason} onSave={setDisplayName} onClose={closeNameDialog} />
+        )}
+      </AnimatePresence>
     </AuthContext.Provider>
   );
 }

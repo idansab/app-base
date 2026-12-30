@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Flag, Info } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
 import FeedbackDialog from '@/components/FeedbackDialog';
 
 /** The "not verified" notice and a way to report content, shown at the bottom of a place. */
@@ -22,7 +23,9 @@ export default function PlaceLegalNote({ place, className = '' }) {
         <Flag size={12} aria-hidden="true" />
         דיווח על תוכן שגוי או פוגעני
       </button>
-      {open && <FeedbackDialog initialKind="report" subject={`מקום: ${place?.name || place?.id || ''}`} onClose={() => setOpen(false)} />}
+      <AnimatePresence>
+        {open && <FeedbackDialog initialKind="report" subject={`מקום: ${place?.name || place?.id || ''}`} onClose={() => setOpen(false)} />}
+      </AnimatePresence>
     </div>
   );
 }

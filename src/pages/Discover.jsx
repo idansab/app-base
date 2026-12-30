@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Heart, Info, Loader2, MapPin, MessageCircle, Navigation, Play, Share2, Volume2, VolumeX } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import VideoComments from '@/components/discover/VideoComments';
@@ -265,13 +266,15 @@ export default function Discover() {
         {videos.map((video) => renderSlide(video, false))}
         {loops && renderSlide(videos[0], true)}
       </div>
-      {openVideo && (
-        <VideoComments
-          video={openVideo}
-          onClose={() => setOpenVideo(null)}
-          onCountChange={(n) => setCounts((c) => ({ ...c, [openVideo.id]: n }))}
-        />
-      )}
+      <AnimatePresence>
+        {openVideo && (
+          <VideoComments
+            video={openVideo}
+            onClose={() => setOpenVideo(null)}
+            onCountChange={(n) => setCounts((c) => ({ ...c, [openVideo.id]: n }))}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

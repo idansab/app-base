@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Loader2, UserRound } from 'lucide-react';
+import { PopupBackdrop, PopupPanel } from '@/components/common/Popup';
 import { DISPLAY_NAME_MAX, displayNameProblem } from '@/lib/displayName';
 
 /**
@@ -30,8 +31,8 @@ export default function DisplayNameDialog({ reason, onSave, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/50 sm:p-4" dir="rtl">
-      <form
+    <PopupBackdrop className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/50 sm:p-4" dir="rtl">
+      <PopupPanel as="form"
         onSubmit={submit}
         role="dialog"
         aria-modal="true"
@@ -76,7 +77,7 @@ export default function DisplayNameDialog({ reason, onSave, onClose }) {
             {reason === 'action' ? 'ביטול' : 'אחר כך'}
           </button>
         </div>
-      </form>
-    </div>
+      </PopupPanel>
+    </PopupBackdrop>
   );
 }

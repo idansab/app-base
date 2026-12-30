@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Loader2, Send, Trash2, X } from 'lucide-react';
+import { PopupBackdrop, PopupPanel } from '@/components/common/Popup';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/AuthContext';
 import { addComment, deleteComment, loadComments } from '@/lib/discoverApi';
@@ -72,13 +73,13 @@ export default function VideoComments({ video, onClose, onCountChange }) {
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/40" onClick={onClose} dir="rtl">
-      <div
+    <PopupBackdrop className="fixed inset-0 z-[60] flex items-end justify-center bg-black/40" onClick={onClose} dir="rtl">
+      <PopupPanel
         role="dialog"
         aria-modal="true"
         aria-label="תגובות"
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[70dvh] w-full max-w-[480px] flex-col rounded-t-2xl bg-background text-foreground shadow-xl animate-in slide-in-from-bottom"
+        className="flex max-h-[70dvh] w-full max-w-[480px] flex-col rounded-t-2xl bg-background text-foreground shadow-xl"
       >
         <div className="relative border-b px-4 py-3 text-center font-bold">
           {comments ? `${comments.length} תגובות` : 'תגובות'}
@@ -140,7 +141,7 @@ export default function VideoComments({ video, onClose, onCountChange }) {
             </button>
           </div>
         )}
-      </div>
-    </div>
+      </PopupPanel>
+    </PopupBackdrop>
   );
 }

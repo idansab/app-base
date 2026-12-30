@@ -1,6 +1,6 @@
 import React from 'react';
 import { AlertTriangle, Clock, CopyCheck, FilePlus2, Loader2, MapPin, Upload, X } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useIsPresent } from 'motion/react';
 import { FIELD_LABELS } from './placeImport';
 
 const SECTION_TONE = {
@@ -27,19 +27,22 @@ function Section({ tone, icon: Icon, title, count, children, open = false }) {
 }
 
 /** Preview of a CSV import: nothing is written until the admin confirms. */
-export default function CsvImportDialog({ fileName, plan, isLoading, onConfirm, onCancel }) {
-  if (!plan) return null;
+function CsvImportWindow({ fileName, plan, isLoading, onConfirm, onCancel }) {
+  // while fading out it must not catch clicks (or a second press on its own buttons)
+  const pointerEvents = useIsPresent() ? 'auto' : 'none';
+
   const { insert, fill, skip, invalid } = plan;
   const actionable = insert.length + fill.length;
   const locatedCount = insert.filter((i) => i.locatedBy).length;
 
   return (
-    <AnimatePresence>
+    <>
       <motion.div
         className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[48]"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
+        exit={{ opacity: 0, transition: { duration: 0.25 } }}
+        style={{ pointerEvents }}
         onClick={isLoading ? undefined : onCancel}
       />
 
@@ -50,9 +53,9 @@ export default function CsvImportDialog({ fileName, plan, isLoading, onConfirm, 
         className="fixed top-1/2 left-1/2 z-[49] max-w-lg w-[calc(100%-32px)] max-h-[85vh] flex flex-col bg-card rounded-3xl border border-border shadow-2xl"
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.95 }}
+        exit={{ opacity: 0, scale: 0.92, transition: { duration: 0.25, ease: 'easeIn' } }}
         transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-        style={{ x: '-50%', y: '-50%' }}
+        style={{ x: '-50%', y: '-50%', pointerEvents }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3 p-6 border-b border-border">
@@ -150,6 +153,14 @@ export default function CsvImportDialog({ fileName, plan, isLoading, onConfirm, 
           </button>
         </div>
       </motion.div>
+    </>
+  );
+}
+
+export default function CsvImportDialog(props) {
+  return (
+    <AnimatePresence>
+      {props.plan && <CsvImportWindow {...props} />}
     </AnimatePresence>
   );
 }

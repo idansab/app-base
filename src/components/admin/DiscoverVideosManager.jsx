@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, EyeOff, Inbox, Loader2, Pencil, Trash2, Upload, X } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
 import { supabase } from '@/api/base44Client';
 import VideoEditorDialog from '@/components/admin/VideoEditorDialog';
 import { byFeedOrder, deleteVideo, loadAll } from '@/lib/discoverApi';
@@ -195,7 +196,9 @@ export default function DiscoverVideosManager({ onError, onSuccess }) {
         </ul>
       )}
 
-      {editor && <VideoEditorDialog video={editor.video} firstOrder={firstOrder} onClose={() => setEditor(null)} onSaved={saved} />}
+      <AnimatePresence>
+        {editor && <VideoEditorDialog video={editor.video} firstOrder={firstOrder} onClose={() => setEditor(null)} onSaved={saved} />}
+      </AnimatePresence>
     </div>
   );
 }

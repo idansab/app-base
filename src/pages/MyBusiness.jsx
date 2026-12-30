@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BadgeCheck, BarChart3, Clock, ExternalLink, Loader2, Pencil, Store } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
 import { supabase } from '@/api/base44Client';
 import useOwnerOverview from '@/hooks/useOwnerOverview';
 import OwnerEditor from '@/components/places/OwnerEditor';
@@ -191,17 +192,21 @@ export default function MyBusiness() {
         )}
       </div>
 
-      {editing && (
-        <OwnerEditor
-          place={editing}
-          onClose={() => {
-            setEditing(null);
-            reload();
-          }}
-          onSaved={(fresh) => setEditing(fresh)}
-        />
-      )}
-      {statsFor && <PlaceStats place={statsFor} onClose={() => setStatsFor(null)} />}
+      <AnimatePresence>
+        {editing && (
+          <OwnerEditor
+            place={editing}
+            onClose={() => {
+              setEditing(null);
+              reload();
+            }}
+            onSaved={(fresh) => setEditing(fresh)}
+          />
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {statsFor && <PlaceStats place={statsFor} onClose={() => setStatsFor(null)} />}
+      </AnimatePresence>
     </div>
   );
 }

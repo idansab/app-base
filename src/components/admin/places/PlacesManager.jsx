@@ -14,6 +14,8 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { PopupBackdrop } from '@/components/common/Popup';
+import { AnimatePresence } from 'motion/react';
 import { supabase } from '@/api/base44Client';
 import { PAGE_SIZE as ROWS_PER_REQUEST, fetchAllRows } from '@/lib/fetchAllRows';
 import { CATEGORIES, getCategory } from '@/lib/categories';
@@ -794,24 +796,29 @@ export default function PlacesManager({
         </div>
       )}
 
-      {drawer && (
-        <PlaceDrawer
-          key={drawer.id ?? 'new'}
-          place={drawerPlace}
-          template={drawer.template}
-          position={drawerIndex >= 0 ? `${drawerIndex + 1} / ${filtered.length}` : undefined}
-          hasPrev={drawerIndex > 0}
-          hasNext={drawerIndex >= 0 && drawerIndex < filtered.length - 1}
-          onPrev={() => goTo(-1)}
-          onNext={() => goTo(1)}
-          onClose={() => setDrawer(null)}
-          onSave={savePlace}
-          onDelete={(p) => setConfirm({ ids: [p.id], label: `"${p.name}"` })}
-          onDuplicate={duplicate}
-          onError={onError}
-          onSuccess={onSuccess}
-        />
-      )}
+      <AnimatePresence>
+        {drawer && (
+          // one layer for all places, so that next/previous does not fade
+          <PopupBackdrop key="drawer" className="relative z-[45]">
+            <PlaceDrawer
+              key={drawer.id ?? 'new'}
+              place={drawerPlace}
+              template={drawer.template}
+              position={drawerIndex >= 0 ? `${drawerIndex + 1} / ${filtered.length}` : undefined}
+              hasPrev={drawerIndex > 0}
+              hasNext={drawerIndex >= 0 && drawerIndex < filtered.length - 1}
+              onPrev={() => goTo(-1)}
+              onNext={() => goTo(1)}
+              onClose={() => setDrawer(null)}
+              onSave={savePlace}
+              onDelete={(p) => setConfirm({ ids: [p.id], label: `"${p.name}"` })}
+              onDuplicate={duplicate}
+              onError={onError}
+              onSuccess={onSuccess}
+            />
+          </PopupBackdrop>
+        )}
+      </AnimatePresence>
 
       <CsvImportDialog
         fileName={csvImport?.fileName}

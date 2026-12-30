@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Film, Loader2, Trash2, Upload, X } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
+import { PopupBackdrop, PopupPanel } from '@/components/common/Popup';
 import VideoFilePicker from '@/components/discover/VideoFilePicker';
 import { useAuth } from '@/lib/AuthContext';
 import { deleteVideo, loadAll, submitOwnerVideo } from '@/lib/discoverApi';
@@ -66,8 +68,8 @@ function UploadDialog({ places, onClose, onUploaded }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center" role="dialog" aria-modal="true" aria-label="העלאת סרטון">
-      <div className="max-h-[92dvh] w-full max-w-lg space-y-3 overflow-y-auto rounded-t-3xl bg-card p-5 text-right sm:rounded-3xl">
+    <PopupBackdrop className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center" role="dialog" aria-modal="true" aria-label="העלאת סרטון">
+      <PopupPanel className="max-h-[92dvh] w-full max-w-lg space-y-3 overflow-y-auto rounded-t-3xl bg-card p-5 text-right sm:rounded-3xl">
         <div className="flex items-center justify-between">
           <button onClick={onClose} aria-label="סגור" className="rounded-full p-1.5 hover:bg-secondary"><X size={20} /></button>
           <h2 className="text-lg font-bold text-foreground">סרטון חדש ל"גלה"</h2>
@@ -105,8 +107,8 @@ function UploadDialog({ places, onClose, onUploaded }) {
         <button disabled={!ready || busy} onClick={submit} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-green-600 px-4 py-3 font-medium text-white hover:bg-green-700 disabled:opacity-50">
           {busy && <Loader2 size={18} className="animate-spin" />} {busy ? 'מעלה… אל תסגור את הדף' : 'שלח לאישור'}
         </button>
-      </div>
-    </div>
+      </PopupPanel>
+    </PopupBackdrop>
   );
 }
 
@@ -177,7 +179,9 @@ export default function OwnerVideos({ places }) {
         </ul>
       )}
 
-      {open && <UploadDialog places={places} onClose={() => setOpen(false)} onUploaded={load} />}
+      <AnimatePresence>
+        {open && <UploadDialog places={places} onClose={() => setOpen(false)} onUploaded={load} />}
+      </AnimatePresence>
     </section>
   );
 }

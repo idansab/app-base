@@ -1,10 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
-const EDGE = 'pointer-events-none absolute inset-y-0 z-10 w-12 backdrop-blur-[3px] transition-opacity duration-300 motion-reduce:transition-none sm:w-16';
-
 /**
- * A row that scrolls sideways. Where more of it is hidden, its edge melts into the page like frosted glass
- * instead of being cut off. `children` is the scrolling content itself, `className` styles the scroller.
+ * A row that scrolls sideways. Where more of it is hidden, its content gently fades out towards the edge
+ * instead of being cut off (.scroll-fade in index.css). `children` is the scrolling content itself, `className` styles the scroller.
  */
 export default function ScrollStrip({ as: Tag = 'div', className = '', children, ...props }) {
   const ref = useRef(null);
@@ -27,23 +25,15 @@ export default function ScrollStrip({ as: Tag = 'div', className = '', children,
   }, [measure, children]);
 
   return (
-    <div className="relative">
-      <Tag
-        ref={ref}
-        onScroll={measure}
-        className={`overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${className}`}
-        {...props}
-      >
-        {children}
-      </Tag>
-      <span
-        aria-hidden="true"
-        className={`${EDGE} right-0 bg-gradient-to-l from-background to-transparent [mask-image:linear-gradient(to_left,#000_30%,transparent)] ${more.right ? 'opacity-100' : 'opacity-0'}`}
-      />
-      <span
-        aria-hidden="true"
-        className={`${EDGE} left-0 bg-gradient-to-r from-background to-transparent [mask-image:linear-gradient(to_right,#000_30%,transparent)] ${more.left ? 'opacity-100' : 'opacity-0'}`}
-      />
-    </div>
+    <Tag
+      ref={ref}
+      onScroll={measure}
+      data-more-right={more.right}
+      data-more-left={more.left}
+      className={`scroll-fade overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${className}`}
+      {...props}
+    >
+      {children}
+    </Tag>
   );
 }

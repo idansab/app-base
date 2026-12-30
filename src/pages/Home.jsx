@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { Search, Map as MapIcon, X, SlidersHorizontal, ChevronDown, ChevronUp, Clock, Gift } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import LocationPicker from '@/components/LocationPicker';
 import PlaceCard from '@/components/PlaceCard';
@@ -478,14 +479,16 @@ export default function Home() {
         )}
       </div>}
 
-      {filterOpen && (
-        <FilterSheet
-          filters={filterDefs}
-          resultCount={filteredPlaces.length}
-          onClear={clearFilters}
-          onClose={() => setFilterOpen(false)}
-        />
-      )}
+      <AnimatePresence>
+        {filterOpen && (
+          <FilterSheet
+            filters={filterDefs}
+            resultCount={filteredPlaces.length}
+            onClear={clearFilters}
+            onClose={() => setFilterOpen(false)}
+          />
+        )}
+      </AnimatePresence>
 
       {listVisible && <>
       {/* Sort Controls */}
@@ -554,18 +557,20 @@ export default function Home() {
       </div>
       </>}
 
-      {mapOpen && (
-        <PlacesMap
-          places={mapPlaces}
-          userLocation={userLocation}
-          categories={CATEGORIES}
-          selectedCategory={selectedCategory}
-          categoryCounts={mapCategoryCounts}
-          onCategoryChange={setSelectedCategory}
-          onSelect={openPlace}
-          onClose={() => setMapOpen(false)}
-        />
-      )}
+      <AnimatePresence>
+        {mapOpen && (
+          <PlacesMap
+            places={mapPlaces}
+            userLocation={userLocation}
+            categories={CATEGORIES}
+            selectedCategory={selectedCategory}
+            categoryCounts={mapCategoryCounts}
+            onCategoryChange={setSelectedCategory}
+            onSelect={openPlace}
+            onClose={() => setMapOpen(false)}
+          />
+        )}
+      </AnimatePresence>
 
       {/* Location Picker Modal */}
       <LocationPicker

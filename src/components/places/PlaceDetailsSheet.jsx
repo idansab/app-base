@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useIsPresent } from 'motion/react';
 import { X, MapPin, Phone } from 'lucide-react';
 import { haversineKm, formatDistance } from '@/lib/geo';
 import ImageCarousel from '@/components/ImageCarousel';
@@ -19,9 +19,10 @@ import PlaceAmenities from '@/components/places/PlaceAmenities';
 import useBodyScrollLock from '@/hooks/useBodyScrollLock';
 import { supabase } from '@/api/base44Client';
 
-export default function PlaceDetailsSheet({ isOpen, onClose, place: placeProp, userLocation, isFavorite, onFavoriteToggle }) {
-  // after an owner edit we show the fresh row until the parent list reloads
-  const [updatedPlace, setUpdatedPlace] = useState(null);
+function PlaceSheet({ isOpen, onClose, place: placeProp, userLocation, isFavorite, onFavoriteToggle, updatedPlace, setUpdatedPlace }) {
+  // while fading out it must not catch clicks (or a second press on its own buttons)
+  const pointerEvents = useIsPresent() ? 'auto' : 'none';
+
   const place = updatedPlace && updatedPlace.id === placeProp?.id ? updatedPlace : placeProp;
 
   // one anonymous 'view' per visitor and place (throttled inside trackPlaceEvent)
@@ -73,16 +74,15 @@ export default function PlaceDetailsSheet({ isOpen, onClose, place: placeProp, u
     }
   };
 
-  if (!isOpen || !place) return null;
-
   return (
-    <AnimatePresence>
+    <>
       {/* Backdrop */}
       <motion.div
         className="fixed inset-0 bg-black/40 backdrop-blur-sm z-40"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
+        exit={{ opacity: 0, transition: { duration: 0.25 } }}
+        style={{ pointerEvents }}
         onClick={onClose}
       />
 
@@ -91,9 +91,9 @@ export default function PlaceDetailsSheet({ isOpen, onClose, place: placeProp, u
         className="fixed top-1/2 left-1/2 z-50 max-w-2xl w-[calc(100%-32px)] max-h-[85vh] overflow-y-auto bg-card/95 backdrop-blur-xl rounded-3xl border border-border shadow-2xl"
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.95 }}
+        exit={{ opacity: 0, scale: 0.92, transition: { duration: 0.25, ease: 'easeIn' } }}
         transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-        style={{ x: '-50%', y: '-50%' }}
+        style={{ x: '-50%', y: '-50%', pointerEvents }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -261,6 +261,16 @@ export default function PlaceDetailsSheet({ isOpen, onClose, place: placeProp, u
           </motion.div>
         </div>
       </motion.div>
+    </>
+  );
+}
+
+export default function PlaceDetailsSheet(props) {
+  // after an owner edit we show the fresh row until the parent list reloads (also after closing and reopening)
+  const [updatedPlace, setUpdatedPlace] = useState(null);
+  return (
+    <AnimatePresence>
+      {props.isOpen && props.place && <PlaceSheet {...props} updatedPlace={updatedPlace} setUpdatedPlace={setUpdatedPlace} />}
     </AnimatePresence>
   );
 }

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import { X, LocateFixed } from 'lucide-react';
+import { PopupBackdrop } from '@/components/common/Popup';
 import { clusterPlaces } from '@/lib/mapCluster';
 import { CATEGORIES, categoryIcon, normalizeCategory } from '@/lib/categories';
 
@@ -160,7 +161,7 @@ export default function PlacesMap({
   }, [onClose]);
 
   return (
-    <div className="fixed inset-x-0 top-0 bottom-16 z-[35] bg-background" role="dialog" aria-label="מפת מקומות">
+    <PopupBackdrop className="fixed inset-x-0 top-0 bottom-16 z-[35] bg-background" role="dialog" aria-label="מפת מקומות">
       <div ref={containerRef} className="absolute inset-0 z-0" />
       <div ref={iconsRef} hidden>
         {[...CATEGORIES.map((c) => c.key), 'other'].map((key) => {
@@ -224,6 +225,6 @@ export default function PlacesMap({
           <LocateFixed size={20} />
         </button>
       )}
-    </div>
+    </PopupBackdrop>
   );
 }

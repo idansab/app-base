@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { BadgeCheck, BarChart3, Clock, Loader2, Pencil, Store, X } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
+import { PopupBackdrop, PopupPanel } from '@/components/common/Popup';
 import { supabase } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { useBetaInfo } from '@/lib/beta';
@@ -141,78 +143,12 @@ export default function ClaimPlace({ place, className = '', onPlaceUpdated }) {
     loadClaim();
   };
 
-  // ---- status line instead of the button once the user has a claim ----
-  if (claim?.status === 'approved') {
-    return (
-      <div className={`space-y-3 ${className}`}>
-        <div className="flex items-center justify-end gap-2 text-sm text-green-700 dark:text-green-300">
-          אתה רשום כבעלים של המקום <BadgeCheck size={18} />
-        </div>
-        {pendingRequest && (
-          <p className="text-xs text-muted-foreground text-right flex items-center justify-end gap-1">
-            יש לך בקשת עדכון שממתינה לאישור <Clock size={12} />
-          </p>
-        )}
-        <button
-          type="button"
-          onClick={() => setEditing(true)}
-          className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-green-600 text-white font-medium hover:bg-green-700 transition-colors"
-        >
-          <Pencil size={18} />
-          ערוך את פרטי העסק
-        </button>
-        <button
-          type="button"
-          onClick={() => setShowStats(true)}
-          className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-2xl border border-green-600 text-green-700 font-medium hover:bg-green-50 transition-colors dark:text-green-300 dark:hover:bg-green-950/40"
-        >
-          <BarChart3 size={18} />
-          סטטיסטיקות
-        </button>
-        {showStats && <PlaceStats place={place} onClose={() => setShowStats(false)} />}
-        {editing && (
-          <OwnerEditor
-            place={place}
-            onClose={() => {
-              setEditing(false);
-              loadPendingRequest();
-            }}
-            onSaved={onPlaceUpdated}
-          />
-        )}
-      </div>
-    );
-  }
-  if (claim?.status === 'pending') {
-    return (
-      <div className={`flex items-center justify-end gap-3 text-sm text-muted-foreground ${className}`}>
-        <button onClick={cancel} className="text-xs underline hover:text-foreground">בטל בקשה</button>
-        הבקשה שלך נבדקת <Clock size={16} />
-      </div>
-    );
-  }
-  if (claim?.status === 'rejected' || claim?.status === 'revoked') {
-    return (
-      <p className={`text-sm text-muted-foreground text-right ${className}`}>
-        הבקשה לבעלות על המקום לא אושרה{claim.review_note ? `: ${claim.review_note}` : '.'}
-      </p>
-    );
-  }
-
-  return (
-    <div className={className}>
-      <button
-        type="button"
-        onClick={start}
-        className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-2xl border border-green-600 text-green-700 font-medium hover:bg-green-50 transition-colors dark:text-green-300 dark:hover:bg-green-950/40"
-      >
-        <Store size={18} />
-        בעל העסק? בקש שליטה על העמוד
-      </button>
-
+  // the key keeps it the same popup when the button turns into the status line, so it can fade out
+  const claimForm = (
+    <AnimatePresence key="claim-form">
       {open && (
-        <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4" role="dialog" aria-modal="true" aria-label="בקשת בעלות על מקום">
-          <form onSubmit={submit} className="w-full max-w-md bg-card rounded-t-3xl sm:rounded-3xl p-6 space-y-4 text-right max-h-[90dvh] overflow-y-auto" dir="rtl">
+        <PopupBackdrop className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4" role="dialog" aria-modal="true" aria-label="בקשת בעלות על מקום">
+          <PopupPanel as="form" onSubmit={submit} className="w-full max-w-md bg-card rounded-t-3xl sm:rounded-3xl p-6 space-y-4 text-right max-h-[90dvh] overflow-y-auto" dir="rtl">
             <div className="flex items-center justify-between">
               <button type="button" onClick={() => setOpen(false)} className="p-2 rounded-full hover:bg-secondary" aria-label="סגור">
                 <X size={20} />
@@ -271,9 +207,87 @@ export default function ClaimPlace({ place, className = '', onPlaceUpdated }) {
               {saving && <Loader2 size={18} className="animate-spin" />}
               שלח בקשה
             </button>
-          </form>
-        </div>
+          </PopupPanel>
+        </PopupBackdrop>
       )}
+    </AnimatePresence>
+  );
+
+  // ---- status line instead of the button once the user has a claim ----
+  if (claim?.status === 'approved') {
+    return (
+      <div className={`space-y-3 ${className}`}>
+        <div className="flex items-center justify-end gap-2 text-sm text-green-700 dark:text-green-300">
+          אתה רשום כבעלים של המקום <BadgeCheck size={18} />
+        </div>
+        {pendingRequest && (
+          <p className="text-xs text-muted-foreground text-right flex items-center justify-end gap-1">
+            יש לך בקשת עדכון שממתינה לאישור <Clock size={12} />
+          </p>
+        )}
+        <button
+          type="button"
+          onClick={() => setEditing(true)}
+          className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-green-600 text-white font-medium hover:bg-green-700 transition-colors"
+        >
+          <Pencil size={18} />
+          ערוך את פרטי העסק
+        </button>
+        <button
+          type="button"
+          onClick={() => setShowStats(true)}
+          className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-2xl border border-green-600 text-green-700 font-medium hover:bg-green-50 transition-colors dark:text-green-300 dark:hover:bg-green-950/40"
+        >
+          <BarChart3 size={18} />
+          סטטיסטיקות
+        </button>
+        <AnimatePresence>
+          {showStats && <PlaceStats place={place} onClose={() => setShowStats(false)} />}
+        </AnimatePresence>
+        <AnimatePresence>
+          {editing && (
+            <OwnerEditor
+              place={place}
+              onClose={() => {
+                setEditing(false);
+                loadPendingRequest();
+              }}
+              onSaved={onPlaceUpdated}
+            />
+          )}
+        </AnimatePresence>
+      </div>
+    );
+  }
+  if (claim?.status === 'pending') {
+    return (
+      <div className={`flex items-center justify-end gap-3 text-sm text-muted-foreground ${className}`}>
+        <button onClick={cancel} className="text-xs underline hover:text-foreground">בטל בקשה</button>
+        הבקשה שלך נבדקת <Clock size={16} />
+        {claimForm}
+      </div>
+    );
+  }
+  if (claim?.status === 'rejected' || claim?.status === 'revoked') {
+    return (
+      <p className={`text-sm text-muted-foreground text-right ${className}`}>
+        הבקשה לבעלות על המקום לא אושרה{claim.review_note ? `: ${claim.review_note}` : '.'}
+      </p>
+    );
+  }
+
+  return (
+    <div className={className}>
+      <button
+        type="button"
+        onClick={start}
+        className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-2xl border border-green-600 text-green-700 font-medium hover:bg-green-50 transition-colors dark:text-green-300 dark:hover:bg-green-950/40"
+      >
+        <Store size={18} />
+        בעל העסק? בקש שליטה על העמוד
+      </button>
+
+      {claimForm}
     </div>
   );
 }

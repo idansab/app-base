@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { APP_VERSION } from '@/lib/version';
-import { motion } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
 import { Sparkles, Users, MapPin, Zap, Mail, MessageSquare } from 'lucide-react';
 import FeedbackDialog from '@/components/FeedbackDialog';
 
@@ -161,7 +161,9 @@ export default function About() {
           </div>
         </motion.section>
 
-        {feedbackOpen && <FeedbackDialog onClose={() => setFeedbackOpen(false)} />}
+        <AnimatePresence>
+          {feedbackOpen && <FeedbackDialog onClose={() => setFeedbackOpen(false)} />}
+        </AnimatePresence>
 
         {/* Version */}
         <div className="text-center text-xs text-muted-foreground py-4">

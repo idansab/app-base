@@ -1,9 +1,8 @@
 import React from 'react';
 import { AlertCircle, Loader2 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useIsPresent } from 'motion/react';
 
-export default function ConfirmDialog({
-  isOpen,
+function ConfirmWindow({
   title,
   message,
   confirmText = 'אישור',
@@ -14,7 +13,8 @@ export default function ConfirmDialog({
   isLoading = false,
   isDangerous = false,
 }) {
-  if (!isOpen) return null;
+  // while fading out it must not catch clicks (or a second press on its own buttons)
+  const pointerEvents = useIsPresent() ? 'auto' : 'none';
 
   const bgColorMap = {
     danger: 'bg-red-50 dark:bg-red-950 border-red-200 dark:border-red-800',
@@ -29,12 +29,13 @@ export default function ConfirmDialog({
   };
 
   return (
-    <AnimatePresence>
+    <>
       <motion.div
         className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[48]"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
+        exit={{ opacity: 0, transition: { duration: 0.25 } }}
+        style={{ pointerEvents }}
         onClick={onCancel}
       />
 
@@ -42,9 +43,9 @@ export default function ConfirmDialog({
         className="fixed top-1/2 left-1/2 z-[49] max-w-md w-[calc(100%-32px)] bg-card rounded-3xl border border-border shadow-2xl"
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.95 }}
+        exit={{ opacity: 0, scale: 0.92, transition: { duration: 0.25, ease: 'easeIn' } }}
         transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-        style={{ x: '-50%', y: '-50%' }}
+        style={{ x: '-50%', y: '-50%', pointerEvents }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className={`p-6 border-b border-border rounded-t-3xl ${bgColorMap[variant]}`}>
@@ -76,6 +77,14 @@ export default function ConfirmDialog({
           </div>
         </div>
       </motion.div>
+    </>
+  );
+}
+
+export default function ConfirmDialog(props) {
+  return (
+    <AnimatePresence>
+      {props.isOpen && <ConfirmWindow {...props} />}
     </AnimatePresence>
   );
 }
