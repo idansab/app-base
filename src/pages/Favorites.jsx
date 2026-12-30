@@ -5,9 +5,11 @@ import PlaceDetailsSheet from '@/components/places/PlaceDetailsSheet';
 import { haversineKm } from '@/lib/geo';
 import useUserLocation from '@/hooks/useUserLocation';
 import { supabase } from '@/api/base44Client';
-import { fetchAllRows } from '@/lib/fetchAllRows';
+import { useAuth } from '@/lib/AuthContext';
+import { fetchFullPlace, fetchPlacesByIds } from '@/lib/placeList';
 
 export default function Favorites() {
+  const { user } = useAuth();
   const [places, setPlaces] = useState([]);
   const [favorites, setFavorites] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -21,39 +23,39 @@ export default function Favorites() {
     }
   }, [autoLocation]);
 
+  const userId = user?.id;
   useEffect(() => {
+    if (!userId) return undefined;
+    let cancelled = false;
     const loadData = async () => {
       try {
-        setLoading(true);
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) {
-          setPlaces([]);
-          setFavorites([]);
-          return;
-        }
-
-        const allPlaces = await fetchAllRows(() =>
-          supabase.from('places').select('*').eq('status', 'approved').order('id')
-        );
-
-        const { data: favData, error: favError } = await supabase
-          .from('favorites')
-          .select('place_id')
-          .eq('user_id', user.id);
-        if (favError) throw favError;
-
-        const favPlaceIds = (favData || []).map(f => f.place_id);
-        setFavorites(favPlaceIds);
-        setPlaces((allPlaces || []).filter(p => favPlaceIds.includes(p.id)));
+        const { data, error } = await supabase.from('favorites').select('place_id').eq('user_id', userId);
+        if (error) throw error;
+        const ids = data.map((f) => f.place_id);
+        const found = await fetchPlacesByIds(ids); // only the saved places, not the whole site
+        if (cancelled) return;
+        setFavorites(ids);
+        setPlaces(found.sort((x, y) => (x.id < y.id ? -1 : 1)));
       } catch (e) {
         console.error(e);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     loadData();
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
+  // the cards carry only the list columns: open at once and fill in the rest when it arrives
+  const openPlace = (place) => {
+    setSelectedPlace(place);
+    fetchFullPlace(place.id)
+      .then((full) => full && setSelectedPlace((current) => (current?.id === full.id ? full : current)))
+      .catch(console.error);
+  };
 
   const handleFavoriteToggle = async (placeId) => {
     const isFavorited = favorites.includes(placeId);
@@ -148,7 +150,7 @@ export default function Favorites() {
                   distance={distance}
                   isFavorite={true}
                   onFavoriteToggle={() => handleFavoriteToggle(place.id)}
-                  onClick={() => setSelectedPlace(place)}
+                  onClick={() => openPlace(place)}
                 />
               );
             })}
