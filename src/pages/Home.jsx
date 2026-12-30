@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Map as MapIcon, X, SlidersHorizontal } from 'lucide-react';
+import { Search, Map as MapIcon, X, SlidersHorizontal, LayoutGrid } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { motion } from 'motion/react';
 import LocationPicker from '@/components/LocationPicker';
 import PlaceCard from '@/components/PlaceCard';
 import VirtualPlaceGrid from '@/components/places/VirtualPlaceGrid';
@@ -15,15 +14,17 @@ import useUserLocation from '@/hooks/useUserLocation';
 import { useAuth } from '@/lib/AuthContext';
 import { supabase } from '@/api/base44Client';
 import { PAGE_SIZE, fetchAllRows } from '@/lib/fetchAllRows';
-import { normalizeCategory } from '@/lib/categories';
+import { getCategory, normalizeCategory } from '@/lib/categories';
 import { AMENITIES, hasAllAmenities, parseFeatureParam } from '@/lib/amenities';
 import FilterSheet from '@/components/places/FilterSheet';
+import { PlaceRow } from '@/components/places/HomeBrowse';
+import { dailyMix, homeRows } from '@/lib/homeFeed';
 
 const MAP_MAX_KM = 100;
 
 const CATEGORIES = [
   { id: 'all', label: 'הכל', emoji: '🌍' },
-  { id: 'carts', label: 'עגלות קפה ופוד טראקים', emoji: '☕' },
+  { id: 'carts', label: 'עגלות קפה ואוכל', emoji: '☕' },
   { id: 'food', label: 'אוכל', emoji: '🍽️' },
   { id: 'nature', label: 'טבע וטיולים', emoji: '🏞️' },
   { id: 'nightlife', label: 'חיי לילה', emoji: '🌙' },
@@ -65,7 +66,18 @@ export default function Home() {
     return () => clearInterval(timer);
   }, []);
   const [selectedPlace, setSelectedPlace] = useState(null);
-  const { location: autoLocation } = useUserLocation({ auto: true });
+  const { location: autoLocation, request: requestLocation } = useUserLocation({ auto: true });
+
+  // Sorting by distance: ask the browser; without an answer the visitor picks a place by hand
+  const handleNearMe = async () => {
+    setSortBy('distance');
+    if (userLocation) {
+      setLocationPickerOpen(true);
+      return;
+    }
+    const found = await requestLocation(); // the effect below takes it from here
+    if (!found) setLocationPickerOpen(true);
+  };
 
   // Load places on mount
   useEffect(() => {
@@ -133,23 +145,16 @@ export default function Home() {
     setSearchParams(params, { replace: true });
   }, [searchQuery, selectedCategory, maxDistance, sortBy, openNowOnly, kosherOnly, features, freeOnly, setSearchParams]);
 
-  // Keyboard navigation for categories
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      const currentIndex = CATEGORIES.findIndex(c => c.id === selectedCategory);
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        const nextIndex = (currentIndex + 1) % CATEGORIES.length;
-        setSelectedCategory(CATEGORIES[nextIndex].id);
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        const prevIndex = (currentIndex - 1 + CATEGORIES.length) % CATEGORIES.length;
-        setSelectedCategory(CATEGORIES[prevIndex].id);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedCategory]);
+  // Arrow keys move between the categories while one of them has the focus
+  const handleCategoryKeys = (e) => {
+    const step = { ArrowLeft: 1, ArrowRight: -1 }[e.key]; // right to left: the next one is on the left
+    if (!step) return;
+    e.preventDefault();
+    const index = CATEGORIES.findIndex(c => c.id === selectedCategory);
+    const next = (index + step + CATEGORIES.length) % CATEGORIES.length;
+    setSelectedCategory(CATEGORIES[next].id);
+    e.currentTarget.querySelectorAll('button')[next]?.focus();
+  };
 
   // Toggle favorite
   const handleFavoriteToggle = async (placeId) => {
@@ -254,17 +259,22 @@ export default function Home() {
     hasAllAmenities(p, features) &&
     (!freeOnly || p.price_level === 'free');
 
-  const filteredPlaces = baseFiltered
-    .filter(matchesExtraFilters)
-    .sort((a, b) => {
-      if (sortBy === 'distance' && userLocation) {
-        const distA = haversineKm(userLocation.lat, userLocation.lng, a.lat, a.lng);
-        const distB = haversineKm(userLocation.lat, userLocation.lng, b.lat, b.lng);
-        return distA - distB;
-      }
-      if (sortBy === 'rating') return (b.rating || 0) - (a.rating || 0);
-      return a.name.localeCompare(b.name, 'he');
-    });
+  const distanceOf = (p) => (userLocation ? haversineKm(userLocation.lat, userLocation.lng, p.lat, p.lng) : null);
+  const matching = baseFiltered.filter(matchesExtraFilters);
+  let filteredPlaces;
+  if (sortBy === 'name') filteredPlaces = matching.sort((a, b) => a.name.localeCompare(b.name, 'he', { ignorePunctuation: true }));
+  else if (sortBy === 'rating') filteredPlaces = matching.sort((a, b) => (b.rating || 0) - (a.rating || 0));
+  else if (userLocation) filteredPlaces = matching.sort((a, b) => distanceOf(a) - distanceOf(b));
+  else filteredPlaces = dailyMix(matching, now.toDateString());
+
+  // topics and rows are for looking around; a search, category, filter or sort goes straight to the list
+  const browsing = !searchQuery && selectedCategory === 'all' && activeFilters.length === 0 && sortBy === 'distance';
+  const rows = browsing && !loading ? homeRows(filteredPlaces) : [];
+  const sortOptions = [
+    { id: 'distance', label: 'קרובים', active: sortBy === 'distance' && !!userLocation, onClick: () => (userLocation ? setSortBy('distance') : handleNearMe()) },
+    places.some(p => p.rating) && { id: 'rating', label: 'דירוג', active: sortBy === 'rating', onClick: () => setSortBy('rating') },
+    { id: 'name', label: 'לפי שם', active: sortBy === 'name', onClick: () => setSortBy(sortBy === 'name' ? 'distance' : 'name') },
+  ].filter(Boolean);
 
   // the map never loads more than MAP_MAX_KM around the visitor, whatever the list radius is
   const inMapRange = (p) => !userLocation || haversineKm(userLocation.lat, userLocation.lng, p.lat, p.lng) <= MAP_MAX_KM;
@@ -293,76 +303,71 @@ export default function Home() {
         </div>
       )}
 
-      {/* Hero Section */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="bg-gradient-to-b from-green-50 dark:from-slate-900 to-background py-12 md:py-16"
-      >
-        <div className="px-4 max-w-6xl mx-auto text-center space-y-3">
-          <h1 className="text-4xl md:text-5xl font-bold text-foreground">
-            מה יש פה?
-          </h1>
-          <p className="text-lg text-muted-foreground">
-            גלה מקומות באזור — עם טיפים מהקהילה
-          </p>
+      {/* Short hero, so the first places are already on the first phone screen */}
+      <div className="bg-gradient-to-b from-green-50 to-background pb-4 pt-6 dark:from-slate-900 md:pb-6 md:pt-10">
+        <div className="mx-auto max-w-6xl px-4 text-center">
+          <h1 className="text-2xl font-bold text-foreground md:text-4xl">לאן יוצאים היום?</h1>
+          <p className="mt-1 text-sm text-muted-foreground md:text-lg">מעיינות, עגלות קפה, תצפיות ובילויים, עם טיפים מהקהילה</p>
         </div>
-      </motion.div>
+      </div>
 
       {/* Search Bar */}
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.2 }}
-        className="px-4 max-w-6xl mx-auto -mt-8 relative z-10"
-      >
+      <div className="px-4 max-w-6xl mx-auto">
         <div className="flex gap-3 items-center">
-          <div className="flex-1 flex items-center gap-3 px-6 py-4 bg-card border border-border rounded-3xl shadow-lg hover:shadow-xl transition-shadow focus-within:ring-0 focus-within:border-border">
+          <div className="min-w-0 flex-1 flex items-center gap-3 min-h-14 px-5 bg-card border border-border rounded-2xl shadow-sm transition-shadow focus-within:ring-0 focus-within:border-border">
             <Search size={20} className="text-primary flex-shrink-0" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="מה בא לך לעשות?"
-              className="home-search-input flex-1 outline-none focus:outline-none focus-visible:ring-0 text-right bg-transparent text-foreground placeholder:text-muted-foreground font-medium"
+              className="home-search-input min-w-0 flex-1 outline-none focus:outline-none focus-visible:ring-0 text-right bg-transparent text-foreground placeholder:text-muted-foreground font-medium"
             />
           </div>
           <button
             onClick={() => setMapOpen(true)}
-            className="p-4 bg-card text-primary border border-border rounded-3xl hover:bg-secondary transition-all hover:scale-110 duration-300 flex items-center justify-center flex-shrink-0 shadow-md hover:shadow-lg"
+            className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-2xl border border-border bg-card text-primary shadow-sm transition-colors hover:bg-secondary"
             aria-label="הצג על המפה"
             title="הצג על המפה"
           >
             <MapIcon size={24} />
           </button>
         </div>
-      </motion.div>
+      </div>
 
-      {/* Category Tabs - Horizontal Scroll */}
-      <div className="z-20 overflow-x-auto">
-        <div className="px-4 max-w-6xl mx-auto py-3 flex gap-2 justify-start">
-          {CATEGORIES.map((cat, i) => (
-            <motion.button
-              key={cat.id}
-              initial={{ opacity: 0, y: -8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.04, duration: 0.3 }}
-              onClick={() => setSelectedCategory(cat.id)}
-              aria-current={selectedCategory === cat.id ? 'page' : undefined}
-              aria-label={`${cat.label} - ${cat.emoji}`}
-              className={`px-4 py-2 rounded-full whitespace-nowrap text-sm font-medium transition-all border-2 backdrop-blur-2xl ring-1 ring-white/40 ${
-                selectedCategory === cat.id
-                  ? 'bg-primary/85 text-white shadow-lg border-white/70 backdrop-blur-2xl ring-white/60'
-                  : 'bg-white/12 text-foreground border-white/60 hover:bg-white/20 hover:border-white/80 hover:shadow-lg hover:ring-white/60'
-              }`}
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.98 }}
-            >
-              {cat.emoji} {cat.label}
-            </motion.button>
-          ))}
+      {/* Categories: an icon and a name, the chosen one is underlined */}
+      <div className="mx-auto max-w-6xl overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div role="group" aria-label="קטגוריות" onKeyDown={handleCategoryKeys} className="flex w-max gap-1 px-2 pt-4 md:w-full md:justify-between md:px-4">
+          {CATEGORIES.map((cat) => {
+            const active = selectedCategory === cat.id;
+            const Icon = cat.id === 'all' ? LayoutGrid : getCategory(cat.id).icon;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setSelectedCategory(cat.id)}
+                aria-pressed={active}
+                className={`flex min-h-16 min-w-20 flex-col items-center justify-center gap-1.5 border-b-2 px-3 pb-2 text-sm transition-colors ${
+                  active ? 'border-primary font-bold text-primary' : 'border-transparent font-medium text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                <Icon size={24} strokeWidth={active ? 2.2 : 1.8} aria-hidden="true" />
+                <span className="whitespace-nowrap">{cat.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
+      <div className="mb-4 border-t border-border" />
+
+      {browsing && (
+        <div className="space-y-8 pb-8 pt-2">
+          {rows.map((row) => (
+            <PlaceRow key={row.slug} row={row} distanceOf={distanceOf} onSelect={setSelectedPlace} />
+          ))}
+          <h2 className="mx-auto max-w-6xl px-4 text-xl font-bold text-foreground">כל המקומות</h2>
+        </div>
+      )}
 
       {/* Filters: one button, the options live in the sheet */}
       <div className="px-4 max-w-6xl mx-auto pt-1 flex flex-wrap gap-2 items-center" role="group" aria-label="סינון">
@@ -408,42 +413,25 @@ export default function Home() {
       )}
 
       {/* Sort Controls */}
-      <div className="px-4 max-w-6xl mx-auto py-4 flex gap-2 items-center justify-end">
+      <div className="px-4 max-w-6xl mx-auto py-3 flex gap-2 items-center justify-between">
         <span className="text-sm font-medium text-muted-foreground" role="status">
           {loading ? 'טוען מקומות...' : `נמצאו ${filteredPlaces.length} מקומות`}
         </span>
 
-        <div className="flex gap-1">
-          <button
-            onClick={() => setSortBy('distance')}
-            className={`px-3 py-2 rounded-full text-xs font-medium transition-colors ${
-              sortBy === 'distance'
-                ? 'bg-primary text-white'
-                : 'bg-secondary text-foreground hover:bg-secondary/80'
-            }`}
-          >
-            קרובים
-          </button>
-          <button
-            onClick={() => setSortBy('rating')}
-            className={`px-3 py-2 rounded-full text-xs font-medium transition-colors ${
-              sortBy === 'rating'
-                ? 'bg-primary text-white'
-                : 'bg-secondary text-foreground hover:bg-secondary/80'
-            }`}
-          >
-            דירוג
-          </button>
-          <button
-            onClick={() => setSortBy('name')}
-            className={`px-3 py-2 rounded-full text-xs font-medium transition-colors ${
-              sortBy === 'name'
-                ? 'bg-primary text-white'
-                : 'bg-secondary text-foreground hover:bg-secondary/80'
-            }`}
-          >
-            שם
-          </button>
+        <div className="flex gap-1" role="group" aria-label="מיון">
+          {sortOptions.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              onClick={option.onClick}
+              aria-pressed={option.active}
+              className={`min-h-10 rounded-full px-4 text-sm font-medium transition-colors ${
+                option.active ? 'bg-primary text-white dark:bg-green-700' : 'bg-secondary text-foreground hover:bg-secondary/80'
+              }`}
+            >
+              {option.label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -462,8 +450,7 @@ export default function Home() {
               onClick={() => {
                 setSelectedCategory('all');
                 setSearchQuery('');
-                setOpenNowOnly(false);
-                setKosherOnly(false);
+                clearFilters();
               }}
               className="px-4 py-2 bg-green-600 text-white rounded-2xl hover:bg-green-700 transition-colors"
             >
@@ -473,15 +460,13 @@ export default function Home() {
         ) : (
           <VirtualPlaceGrid
             items={filteredPlaces}
+            layoutKey={`${browsing}-${rows.length}`}
             getKey={(place) => place.id}
             renderItem={(place) => {
-              const distance = userLocation
-                ? haversineKm(userLocation.lat, userLocation.lng, place.lat, place.lng)
-                : null;
               return (
                 <PlaceCard
                   place={place}
-                  distance={distance}
+                  distance={distanceOf(place)}
                   isFavorite={favorites.includes(place.id)}
                   onFavoriteToggle={() => handleFavoriteToggle(place.id)}
                   onClick={() => setSelectedPlace(place)}

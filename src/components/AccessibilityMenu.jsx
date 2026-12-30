@@ -100,7 +100,7 @@ export default function AccessibilityMenu() {
         onClick={() => setIsOpen(!isOpen)}
         whileHover={{ scale: 1.1 }}
         whileTap={{ scale: 0.95 }}
-        className="p-3 bg-primary text-white rounded-full shadow-lg hover:bg-primary/90 transition flex items-center justify-center"
+        className="h-12 w-12 border border-border bg-card text-primary rounded-full shadow-md hover:bg-secondary transition flex items-center justify-center"
         aria-label="הגדרות נגישות"
         aria-expanded={isOpen}
       >

@@ -17,7 +17,7 @@ export default function BottomNav() {
   const favoritesCount = Object.keys(favorites).length;
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border/60 bg-background/85 backdrop-blur-md">
+    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border/60 bg-card/95 backdrop-blur-md">
       <div className={`mx-auto grid w-full max-w-4xl grid-cols-5 items-center px-2 pb-[env(safe-area-inset-bottom)] pt-2`}>
         {ITEMS.map((item, index) => (
           <NavItem
@@ -38,7 +38,7 @@ function NavItem({ to, label, icon: Icon, badge }) {
       end={to === "/"}
       className={({ isActive }) =>
         cn(
-          "relative flex flex-col items-center gap-1 rounded-2xl px-2 py-1.5 text-[11px] font-semibold transition",
+          "relative flex flex-col items-center gap-1 rounded-2xl min-h-12 px-1 py-1.5 text-xs font-medium transition",
           isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"
         )
       }

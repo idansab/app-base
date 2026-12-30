@@ -12,15 +12,15 @@
     --popover: 0 0% 100%;
     --popover-foreground: 222 24% 13%;
 
-    /* Primary - Vibrant Green */
-    --primary: 142 72% 42%;
+    /* Primary green, dark enough for white text on it and for green text on white (5:1) */
+    --primary: 142 72% 29%;
     --primary-foreground: 0 0% 100%;
 
     /* Secondary & Accents */
     --secondary: 210 32% 95%;
     --secondary-foreground: 222 24% 18%;
     --muted: 210 28% 95%;
-    --muted-foreground: 215 16% 47%;
+    --muted-foreground: 215 19% 38%;
 
     /* Nature Palette */
     --primary-light: 142 75% 85%;
@@ -41,10 +41,10 @@
     /* Border & Input */
     --border: 210 30% 88%;
     --input: 210 30% 88%;
-    --ring: 142 72% 42%;
+    --ring: 142 72% 29%;
 
     /* Chart Colors */
-    --chart-1: 142 72% 42%;
+    --chart-1: 142 72% 29%;
     --chart-2: 38 92% 50%;
     --chart-3: 199 89% 54%;
     --chart-4: 268 60% 58%;
@@ -68,12 +68,12 @@
     /* Sidebar */
     --sidebar-background: 0 0% 100%;
     --sidebar-foreground: 222 24% 18%;
-    --sidebar-primary: 142 72% 42%;
+    --sidebar-primary: 142 72% 29%;
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 210 32% 95%;
     --sidebar-accent-foreground: 222 24% 18%;
     --sidebar-border: 210 30% 88%;
-    --sidebar-ring: 142 72% 42%;
+    --sidebar-ring: 142 72% 29%;
   }
 
   .dark {

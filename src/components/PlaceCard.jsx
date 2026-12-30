@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import { Heart, Star } from 'lucide-react';
-import { motion } from 'motion/react';
+import { Heart, MapPin, Star } from 'lucide-react';
 import { formatDistance } from '@/lib/geo';
 import { OpenBadge, KosherBadge } from '@/components/places/PlaceBadges';
 import { placeholderFor } from '@/lib/placeholders';
@@ -34,14 +33,9 @@ export default function PlaceCard({
   const categoryLabel = CATEGORY_MAP[place.category] || place.category;
 
   return (
-    <motion.div
+    <div
       onClick={onClick}
-      initial={{ opacity: 0, y: 24 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.3 }}
-      transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-      whileHover={{ y: -4, transition: { duration: 0.2 } }}
-      className="bg-card rounded-2xl overflow-hidden shadow-sm hover:shadow-lg transition-shadow cursor-pointer h-full flex flex-col"
+      className="group flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-border/70 bg-card transition-shadow hover:shadow-lg"
     >
       {/* Image */}
       <div className="relative h-48 bg-gradient-to-br from-muted to-muted overflow-hidden">
@@ -56,7 +50,7 @@ export default function PlaceCard({
         )}
 
         {!(place.images?.[0] || place.image_url) && !imageFailed && (
-          <span className="absolute bottom-2 left-2 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-medium text-white">
+          <span className="absolute bottom-2 left-2 rounded-full bg-black/60 px-2.5 py-1 text-xs font-medium text-white">
             להמחשה בלבד
           </span>
         )}
@@ -67,7 +61,7 @@ export default function PlaceCard({
             e.stopPropagation();
             onFavoriteToggle();
           }}
-          className="absolute top-3 right-3 p-2 bg-card rounded-full hover:bg-secondary transition-colors shadow-sm"
+          className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-full bg-card/95 shadow-sm transition-colors hover:bg-secondary"
           aria-label={isFavorite ? 'הסר מהמועדפים' : 'הוסף למועדפים'}
           title={isFavorite ? 'הסר מהמועדפים' : 'הוסף למועדפים'}
         >
@@ -84,14 +78,14 @@ export default function PlaceCard({
         </div>
 
         {/* Category Tag - Top Right */}
-        <div className="absolute top-3 left-3 bg-sand px-3 py-1 rounded-full text-xs font-medium text-stone-900">
+        <div className="absolute top-3 left-3 rounded-full bg-card/95 px-3 py-1 text-xs font-medium text-foreground shadow-sm">
           {categoryLabel}
         </div>
       </div>
 
       {/* Content */}
       <div className="p-4 flex-1 flex flex-col">
-        <h3 className="font-bold text-lg text-right mb-2">
+        <h3 className="mb-1 text-right text-lg font-bold leading-snug">
           {/* Real link so crawlers can follow it; a plain click still goes to the card's onClick. */}
           <a
             href={`/place/${place.id}`}
@@ -104,26 +98,28 @@ export default function PlaceCard({
           </a>
         </h3>
 
-        {/* Rating & Distance Row */}
-        <div className="flex items-center justify-between gap-2 mb-3 text-sm">
-          {place.rating && (
-            <div className="flex items-center gap-1">
-              <span className="font-medium text-foreground">{place.rating.toFixed(1)}</span>
-              <Star size={16} className="fill-amber-400 text-amber-400" />
-            </div>
-          )}
-          {distance != null && (
-            <div className="text-xs bg-secondary text-foreground px-2 py-1 rounded-full font-medium">
-              {formatDistance(distance)}
-            </div>
-          )}
-        </div>
+        {(place.rating || distance != null) && (
+          <div className="mb-2 flex items-center gap-3 text-sm font-medium text-foreground">
+            {distance != null && (
+              <span className="inline-flex items-center gap-1">
+                <MapPin size={15} className="text-primary" aria-hidden="true" />
+                {formatDistance(distance)}
+              </span>
+            )}
+            {place.rating && (
+              <span className="inline-flex items-center gap-1">
+                <Star size={15} className="fill-amber-400 text-amber-400" aria-hidden="true" />
+                {place.rating.toFixed(1)}
+              </span>
+            )}
+          </div>
+        )}
 
-        <p className="text-xs text-muted-foreground text-right mb-auto line-clamp-2">
+        <p className="text-sm text-muted-foreground text-right mb-auto line-clamp-2">
           {place.short_description || place.description}
         </p>
         <PlaceAmenities place={place} compact className="mt-3" />
       </div>
-    </motion.div>
+    </div>
   );
 }

@@ -21,8 +21,11 @@ function useColumnCount() {
 
 const GAP = 24; // gap-6
 
-/** Renders only the rows near the viewport, so the DOM stays small however many places there are. */
-export default function VirtualPlaceGrid({ items, getKey, renderItem }) {
+/**
+ * Renders only the rows near the viewport, so the DOM stays small however many places there are.
+ * `layoutKey` changes whenever the content above the list does, so its offset is measured again.
+ */
+export default function VirtualPlaceGrid({ items, getKey, renderItem, layoutKey }) {
   const cols = useColumnCount();
   const listRef = useRef(null);
   const [scrollMargin, setScrollMargin] = useState(0);
@@ -32,7 +35,7 @@ export default function VirtualPlaceGrid({ items, getKey, renderItem }) {
     if (listRef.current) {
       setScrollMargin(listRef.current.getBoundingClientRect().top + window.scrollY);
     }
-  }, [items.length, cols]);
+  }, [items.length, cols, layoutKey]);
 
   const virtualizer = useWindowVirtualizer({
     count: rowCount,
