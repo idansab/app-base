@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { supabase } from '@/api/base44Client';
+import { PAGE_SIZE as ROWS_PER_REQUEST, fetchAllRows } from '@/lib/fetchAllRows';
 import { CATEGORIES, getCategory } from '@/lib/categories';
 import { placeholderFor } from '@/lib/placeholders';
 import ConfirmDialog from '@/components/ConfirmDialog';
@@ -33,7 +34,6 @@ import {
 } from './placeUtils';
 
 const PAGE_SIZE = 25;
-const FETCH_CHUNK = 1000;
 const INSERT_CHUNK = 100;
 // OpenStreetMap Nominatim allows one request per second
 const GEOCODE_GAP_MS = 1100;
@@ -56,20 +56,13 @@ const SORTS = {
 const selectCls =
   'px-3 py-2 rounded-xl border border-border bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-green-600';
 
-async function fetchAllPlaces() {
-  const all = [];
-  for (let from = 0; ; from += FETCH_CHUNK) {
-    const { data, error } = await supabase
-      .from('places')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .range(from, from + FETCH_CHUNK - 1);
-    if (error) throw error;
-    all.push(...data);
-    if (data.length < FETCH_CHUNK) break;
-  }
-  return all;
-}
+// The id breaks ties: imported places share one created_at, and without it pages could repeat or skip rows.
+const fetchAllPlaces = () =>
+  fetchAllRows(
+    () => supabase.from('places').select('*').order('created_at', { ascending: false }).order('id'),
+    ROWS_PER_REQUEST,
+    3
+  );
 
 export default function PlacesManager({
   title = 'ניהול מקומות',

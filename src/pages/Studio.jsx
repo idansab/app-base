@@ -3,7 +3,7 @@ import { Loader2, MapPin, Send } from 'lucide-react';
 import useUserLocation from '@/hooks/useUserLocation';
 import { haversineKm } from '@/lib/geo';
 import { supabase } from '@/api/base44Client';
-import { fetchAllRows } from '@/lib/fetchAllRows';
+import { fetchPlaceList } from '@/lib/placeList';
 
 export default function Studio() {
   const { location: userLocation } = useUserLocation({ auto: true });
@@ -18,9 +18,7 @@ export default function Studio() {
     const loadPlaces = async () => {
       try {
         setLoading(true);
-        const allPlaces = await fetchAllRows(() =>
-          supabase.from('places').select('*').eq('status', 'approved').order('id')
-        );
+        const allPlaces = await fetchPlaceList();
         setPlaces(allPlaces);
       } catch (e) {
         console.error(e);

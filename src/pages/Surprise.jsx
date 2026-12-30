@@ -1,11 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Loader2, Sparkles, RefreshCw, Heart, MapPin } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { haversineKm, formatDistance } from '@/lib/geo';
 import HoursNotice from '@/components/places/HoursNotice';
 import useUserLocation from '@/hooks/useUserLocation';
 import { supabase } from '@/api/base44Client';
-import { PAGE_SIZE, fetchAllRows } from '@/lib/fetchAllRows';
+import { useAuth } from '@/lib/AuthContext';
+import { fetchFullPlace, fetchPlaceList, lastPlaceList } from '@/lib/placeList';
 import { trackPlaceEvent } from '@/lib/trackPlace';
 import { loadSearchArea, placesInArea } from '@/lib/searchArea';
 
@@ -13,65 +14,60 @@ export default function Surprise() {
   const [place, setPlace] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isFavorite, setIsFavorite] = useState(false);
-  const [userLocation, setUserLocation] = useState(null);
-  const [distance, setDistance] = useState(null);
+  const [drawing, setDrawing] = useState(false);
   const [outsideArea, setOutsideArea] = useState(false);
-  const { location: autoLocation } = useUserLocation({ auto: true });
+  const { user, loading: authLoading } = useAuth();
+  const userId = user?.id;
+  const { location: userLocation } = useUserLocation({ auto: true });
 
-  useEffect(() => {
-    if (autoLocation && !userLocation) {
-      setUserLocation(autoLocation);
-    }
-  }, [autoLocation]);
-
-  useEffect(() => {
-    loadSurprise();
-  }, [userLocation]);
+  const drawNumber = useRef(0); // only the newest draw may change the page
+  const distance = place && userLocation ? haversineKm(userLocation.lat, userLocation.lng, place.lat, place.lng) : null;
 
   const loadSurprise = async () => {
+    const draw = ++drawNumber.current;
+    const isCurrent = () => draw === drawNumber.current;
     try {
-      setLoading(true);
-      const places = await fetchAllRows(() =>
-        supabase.from('places').select('*').eq('status', 'approved').order('id'),
-        PAGE_SIZE,
-        3
-      );
+      setDrawing(true);
+      const known = lastPlaceList();
+      const places = known.length > 0 ? known : await fetchPlaceList();
+      if (!isCurrent()) return;
 
       // only inside the area chosen on the home page (or 50 km around the visitor); the whole country when neither is known
       const area = loadSearchArea() || (userLocation ? { lat: userLocation.lat, lng: userLocation.lng, km: 50 } : null);
-      const candidates = placesInArea(places || [], area);
+      const candidates = placesInArea(places, area);
       if (candidates.length === 0) {
         setPlace(null);
-        setOutsideArea(!!area && (places || []).length > 0);
+        setOutsideArea(!!area && places.length > 0);
         return;
       }
       setOutsideArea(false);
 
-      // Random place
-      const randomPlace = candidates[Math.floor(Math.random() * candidates.length)];
-      setPlace(randomPlace);
-
-      // Calculate distance
-      if (userLocation) {
-        const dist = haversineKm(userLocation.lat, userLocation.lng, randomPlace.lat, randomPlace.lng);
-        setDistance(dist);
-      }
-
-      // Check if favorite
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        const { data: favData } = await supabase
-          .from('favorites')
-          .select('*')
-          .eq('user_id', user.id);
-        setIsFavorite((favData || []).some(f => f.place_id === randomPlace.id));
-      }
+      // the list has only what cards need; the description, phone and hours come with the place itself
+      const picked = candidates[Math.floor(Math.random() * candidates.length)];
+      const [full, favorite] = await Promise.all([
+        fetchFullPlace(picked.id).catch(() => null),
+        userId
+          ? supabase.from('favorites').select('id').eq('user_id', userId).eq('place_id', picked.id).limit(1)
+          : { data: [] },
+      ]);
+      if (!isCurrent()) return;
+      setPlace(full || picked);
+      setIsFavorite((favorite.data || []).length > 0);
     } catch (e) {
       console.error(e);
     } finally {
-      setLoading(false);
+      if (isCurrent()) {
+        setLoading(false);
+        setDrawing(false);
+      }
     }
   };
+
+  // the visitor's position changes the draw only when no area was chosen on the home page
+  const locationMatters = Boolean(userLocation) && !loadSearchArea();
+  useEffect(() => {
+    if (!authLoading) loadSurprise();
+  }, [authLoading, userId, locationMatters]);
 
   const handleFavoriteToggle = async () => {
     if (!place) return;
@@ -215,9 +211,10 @@ export default function Surprise() {
             <div className="flex gap-4 justify-end flex-wrap">
               <button
                 onClick={loadSurprise}
+                disabled={drawing}
                 className="px-6 py-3 bg-green-600 text-white rounded-2xl hover:bg-green-700 transition-colors font-medium flex items-center gap-2"
               >
-                <RefreshCw size={20} />
+                <RefreshCw size={20} className={drawing ? 'motion-safe:animate-spin' : ''} />
                 הפתעה אחרת
               </button>
 

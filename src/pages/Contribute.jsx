@@ -7,16 +7,17 @@ import HoursEditor from '@/components/admin/places/HoursEditor';
 import useUserLocation from '@/hooks/useUserLocation';
 import { geocodeTypedAddress, reverseGeocodeAddress } from '@/lib/geo';
 import { uploadPlaceImage, validateImageFile } from '@/lib/uploadPlaceImage';
+import { categoryIcon } from '@/lib/categories';
 import { contributionProblem, hoursFields, insideIsrael } from '@/lib/contributeForm';
 
 const CATEGORIES = [
-  { id: 'carts', hint: 'רק פוד טראקים ועגלות קפה', label: 'עגלות קפה ופוד טראקים', icon: '☕' },
-  { id: 'food', hint: 'מסעדות, בתי קפה ומאפיות (לא עגלות)', label: 'אוכל', icon: '🍽️' },
-  { id: 'nature', label: 'טבע וטיולים', icon: '🏞️' },
-  { id: 'nightlife', label: 'חיי לילה', icon: '🌙' },
-  { id: 'shopping', label: 'קניות ושווקים', icon: '🛍️' },
-  { id: 'culture', label: 'תרבות ואמנות', icon: '🎨' },
-  { id: 'attractions', label: 'אטרקציות', icon: '🎢' },
+  { id: 'carts', hint: 'רק פוד טראקים ועגלות קפה', label: 'עגלות קפה ופוד טראקים' },
+  { id: 'food', hint: 'מסעדות, בתי קפה ומאפיות (לא עגלות)', label: 'אוכל' },
+  { id: 'nature', label: 'טבע וטיולים' },
+  { id: 'nightlife', label: 'חיי לילה' },
+  { id: 'shopping', label: 'קניות ושווקים' },
+  { id: 'culture', label: 'תרבות ואמנות' },
+  { id: 'attractions', label: 'אטרקציות' },
 ];
 
 export default function Contribute() {
@@ -254,22 +255,27 @@ export default function Contribute() {
               קטגוריה *
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {CATEGORIES.map(cat => (
+              {CATEGORIES.map(cat => {
+                const active = formData.category === cat.id;
+                const Icon = categoryIcon(cat.id);
+                return (
                 <button
                   key={cat.id}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => setFormData(prev => ({ ...prev, category: cat.id }))}
                   className={`p-3 rounded-xl border-2 transition-all text-right ${
-                    formData.category === cat.id
-                      ? 'border-green-600 bg-green-50 dark:bg-green-950/40'
+                    active
+                      ? 'border-primary bg-accent'
                       : 'border-border hover:border-muted-foreground'
                   }`}
                 >
-                  <div className="text-2xl mb-1">{cat.icon}</div>
+                  <Icon size={26} strokeWidth={active ? 2.2 : 1.8} aria-hidden="true" className={`mb-2 ${active ? 'text-primary' : 'text-muted-foreground'}`} />
                   <div className="text-sm font-medium">{cat.label}</div>
                   {cat.hint && <div className="mt-0.5 text-xs text-muted-foreground">{cat.hint}</div>}
                 </button>
-              ))}
+                );
+              })}
             </div>
           </div>
 

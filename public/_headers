@@ -9,7 +9,7 @@
 
 # Browsers keep these for a year; Cloudflare's shared cache must not: during a deploy a server with the old version
 # answers a request for a new file with the home page, and that wrong answer would then be served to everyone.
-/assets/*
+/static/*
   Cache-Control: public, max-age=31536000, immutable
   Cloudflare-CDN-Cache-Control: no-store
 

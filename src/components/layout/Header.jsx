@@ -68,7 +68,7 @@ export default function Header() {
           </button>
           <button
             onClick={() => navigate(isAuthenticated ? '/contribute' : '/login')}
-            className="flex h-11 w-11 items-center justify-center rounded-full bg-primary text-white transition-colors hover:bg-primary/90"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-foreground transition-colors hover:bg-secondary"
             title="הוסף מקום"
             aria-label="הוסף מקום"
           >
