@@ -54,7 +54,7 @@ export default function ResetPassword() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background px-4">
+    <div data-page="reset-password" className="min-h-screen flex items-center justify-center bg-background px-4">
       <div className="w-full max-w-md bg-card rounded-lg shadow border border-border p-8">
         <h1 className="text-2xl font-bold mb-6 text-foreground">איפוס סיסמה</h1>
 

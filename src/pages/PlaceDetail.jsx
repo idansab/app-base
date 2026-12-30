@@ -248,7 +248,7 @@ export default function PlaceDetail() {
     : null;
 
   return (
-    <div className="min-h-[100dvh] bg-card">
+    <div className="min-h-[100dvh] bg-card" data-page="place">
       {/* ASYMMETRIC HERO SECTION */}
       <motion.div
         initial={{ opacity: 0 }}
